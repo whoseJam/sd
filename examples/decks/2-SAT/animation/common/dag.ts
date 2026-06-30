@@ -122,21 +122,24 @@ export class Dag {
     delay?: number;
     stagger?: number;
     duration?: number;
+    edgeDuration?: number;
   }): number {
     const delay0 = opts?.delay ?? 0;
     const stagger = opts?.stagger ?? 24;
-    const dur = opts?.duration ?? 280;
+    // STYLE.md §6.1: nodes/shapes ≥ 320ms, edges ≥ 400ms.
+    const nodeDur = opts?.duration ?? 360;
+    const edgeDur = opts?.edgeDuration ?? 460;
     let k = 0;
     for (const id of this.circles.keys()) {
       const d = delay0 + k * stagger;
       this.circles
         .get(id)!
-        .startAnimate({ delay: d, duration: dur, easing: E.easeOut })
+        .startAnimate({ delay: d, duration: nodeDur, easing: E.easeOut })
         .setOpacity(1)
         .endAnimate();
       this.labels
         .get(id)!
-        .startAnimate({ delay: d, duration: dur, easing: E.easeOut })
+        .startAnimate({ delay: d, duration: nodeDur, easing: E.easeOut })
         .setOpacity(1)
         .endAnimate();
       k++;
@@ -144,16 +147,16 @@ export class Dag {
     for (const [key, arrow] of this.arrows) {
       const d = delay0 + k++ * 14;
       arrow
-        .startAnimate({ delay: d, duration: dur, easing: E.easeOut })
+        .startAnimate({ delay: d, duration: edgeDur, easing: E.easeOut })
         .setOpacity(1)
         .endAnimate();
       const head = this.arrowHeads.get(key)!;
       head
-        .startAnimate({ delay: d, duration: dur, easing: E.easeOut })
+        .startAnimate({ delay: d, duration: edgeDur, easing: E.easeOut })
         .setOpacity(1)
         .endAnimate();
     }
-    return delay0 + k * stagger + dur;
+    return delay0 + k * stagger + edgeDur;
   }
 
   paint(
@@ -185,7 +188,8 @@ export class Dag {
     opts?: { delay?: number; duration?: number },
   ) {
     const d = opts?.delay ?? 0;
-    const dur = opts?.duration ?? 220;
+    // STYLE.md §6.1: node enter/exit fades ≥ 320ms.
+    const dur = opts?.duration ?? 360;
     this.circles
       .get(id)!
       .startAnimate({ delay: d, duration: dur, easing: E.easeOut })
@@ -227,7 +231,8 @@ export class Dag {
     const a = this.arrows.get(`${u}-${v}`);
     const h = this.arrowHeads.get(`${u}-${v}`);
     const d = opts?.delay ?? 0;
-    const dur = opts?.duration ?? 220;
+    // STYLE.md §6.1: edge enter/exit fades ≥ 400ms.
+    const dur = opts?.duration ?? 460;
     a?.startAnimate({ delay: d, duration: dur, easing: E.easeOut })
       .setOpacity(opacity)
       .endAnimate();
@@ -245,7 +250,8 @@ export class Dag {
     const n = this.nodes.get(id)!;
     let t = this.tags.get(id);
     const d = opts?.delay ?? 0;
-    const dur = opts?.duration ?? 260;
+    // STYLE.md §6.1: tag fade-in is a small node-attached element, ≥ 320ms.
+    const dur = opts?.duration ?? 360;
     if (!t) {
       t = new sd.Text({
         targetNode: this.group,

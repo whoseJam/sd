@@ -1,32 +1,46 @@
 <section>
     <section>
         <h1>2-SAT</h1>
-        <p>SAT，Satisfiability，适定性</p>
+        <p>二选一变量 + 条件推导</p>
     </section>
     <section>
         <h2>2-SAT</h2>
-        <p>给定 $n$ 个<b>变量</b> $x_1,x_2,\dots,x_n$，每个变量有两种取值</p>
-        <p class="fragment">给出若干条件，形如：</p>
-        <p class="fragment" style="text-align: center;"><b>如果变量 $x_i$ 取值为 $A$，那么变量 $x_j$ 必须取值为 $B$</b></p>
-        <p class="fragment">让你判断这些条件是否<b>都能满足</b></p>
-        <div class="fragment quote">
+        <p>SAT，Satisfiability，可满足性</p>
+        <p class="fragment">2-SAT 里有 $n$ 个变量 $x_1,x_2,\dots,x_n$，每个变量只有两种取值</p>
+        <p class="fragment">限制只长这样：</p>
+        <p class="fragment" style="text-align: center;"><b>如果 $x_i$ 取 $A$，那么 $x_j$ 必须取 $B$</b></p>
+        <p class="fragment">问：所有限制能不能<b>同时满足</b></p>
+    </section>
+    <section>
+        <h2>2-SAT</h2>
+        <div class="quote">
             <h3>团队</h3>
-            <p>我们有 $n$ 位候选人，需要把他们组成两个团队，每个人可能去团队 $1$ 或者团队 $2$</p>
-            <span class="fragment"><b>——每个变量有两种取值</b></span>
-            <p class="fragment">现在有一些限制，例如候选人 $1$ 如果去了团队 $1$，那么候选人 $2$ 一定要去团队 $2$（但反之不一定）</p>
-            <span class="fragment"><b>——有一些奇奇怪怪的条件</b></span><br>
+            <p>有 $n$ 位候选人，要分到团队 $1$ 或团队 $2$</p>
+            <p class="fragment"><b>每个人，就是一个二选一变量</b></p>
+            <p class="fragment">再塞一些限制：候选人 $1$ 去团队 $1$，候选人 $2$ 就必须去团队 $2$</p>
+            <p class="fragment">反过来不一定，这只是一条单向条件</p>
+            <p class="fragment"><b>每条限制，就是一个条件推导</b></p>
             <p class="fragment" style="margin-bottom: 0px;">这就是一个 2-SAT 问题</p>
         </div>
     </section>
     <section>
         <h2>2-SAT</h2>
-        <p>
-            我们可以把 2-SAT 问题转化为一个图论问题
-            <span class="fragment">，然后通过 Tarjan 求解</span>
-        </p>
-        <p class="fragment">时间复杂度 $O(n+m)$，其中 $n$ 是变量的个数，$m$ 是条件的个数</p>
+        <div style="display: grid; grid-template-columns: 1fr 1.15fr; gap: 28px; align-items: center;">
+            <div>
+                <p>
+                    所以 2-SAT 怎么做呢
+                    <span class="fragment">，大胆建图，小心求证</span>
+                </p>
+                <p class="fragment">每个取值做成一个点</p>
+                <p class="fragment">一条限制，翻译成一条有向边</p>
+                <p class="fragment">候选人 $1$ 去团队 $1$，候选人 $2$ 就必须去团队 $2$，就是一条单向边</p>
+                <p class="fragment">图建好以后，最后交给 Tarjan</p>
+                <p class="fragment">时间复杂度 $O(n+m)$，$n$ 是变量数，$m$ 是条件数</p>
+            </div>
+            <sd-animation src="../../animation/2SAT引入/建图.js" description="条件推导翻译成有向边" style="width: 520px; height: 300px;"></sd-animation>
+        </div>
         <p class="fragment quote">
-            实际上还有 $k$-SAT 问题，不过当 $k\ge 3$ 的时候就没有多项式复杂度解法，只能暴力了，感兴趣的同学可以访问<a href="https://www.cnblogs.com/chesium/p/15982285.html" target="_blank">这个网站</a>
+            还有 $k$-SAT，不过 $k\ge 3$ 时就没多项式做法了。感兴趣的同学可以看<a href="https://www.cnblogs.com/chesium/p/15982285.html" target="_blank">这个网站</a>
         </p>
     </section>
 </section>

@@ -1,15 +1,12 @@
 <section>
     <section>
         <h1>满汉全席</h1>
+        <p>满汉之间，二选其一，luogu <a href="https://www.luogu.com.cn/problem/P4171" target="_blank" data-preview-link>P4171</a></p>
     </section>
     <section>
         <h2>满汉全席</h2>
-        <p>luogu <a href="https://www.luogu.com.cn/problem/P4171" target="_blank" data-preview-link>P4171</a></p>
-    </section>
-    <section>
-        <h2>满汉全席</h2>
-        <p>有 $n$ 种材料，每种材料有<b>汉式</b>和<b>满式</b>两种做法</p>
-        <p class="fragment">有 $m$ 个评委，每位评委有两个<b>菜品要求</b>，你需要满足其至少一个要求，才能通过该评委的评判</p>
+        <p>有 $n$ 种材料，每种材料只能做成<b>汉式</b>或<b>满式</b></p>
+        <p class="fragment">有 $m$ 个评委，每人给两个<b>菜品要求</b>，至少满足一个，才算过关</p>
         <table class="fragment quote">
             <tr>
                 <td>评委一</td>
@@ -30,21 +27,29 @@
                 <td>满式羊肉</td>
             </tr>
         </table>
-        <p class="fragment">你获得了这 $n$ 种材料每种各一份，你需要判断你能否<b>通过所有评委</b>的评判</p>
+        <p class="fragment">每种材料只有一份，问能不能凑出一桌菜，<b>通过所有评委</b></p>
     </section>
     <section>
         <h2>满汉全席</h2>
-        <p>显然每种材料的做法有两种：$\{满式,汉式\}$</p>
-        <p class="fragment">我们对每种材料，在图中建立 $M(x)$ 和 $H(x)$ 分别与<b>满式做法</b>和<b>汉式做法</b>对应</p>
-        <p class="fragment">如果一个评委想要吃材料 $a$ 的<b>满式</b>做法，和材料 $b$ 的<b>汉式</b>做法，那么......</p>
-        <ul>
-            <li class="fragment">$H(a)\rightarrow H(b)$</li>
-            <li class="fragment">$M(b)\rightarrow M(a)$</li>
-        </ul>
-        <p class="fragment">其余情况也是类似的，但事实上我们没有必要在代码中讨论四种情况</p>
+        <p>变量就是每种材料选<b>满式</b>还是<b>汉式</b></p>
+        <div style="display: grid; grid-template-columns: 1fr 640px; gap: 32px; align-items: center;">
+            <div>
+                <p class="fragment">把材料 $x$ 拆成两个点：$M(x)$ 表示选满式，$H(x)$ 表示选汉式</p>
+                <p class="fragment">一位评委说：$a$ 要满式，$b$ 要汉式。至少一个要成立</p>
+                <ul>
+                    <li class="fragment">没选 $M(a)$，另一边只能补上 $H(b)$：$H(a)\rightarrow H(b)$</li>
+                    <li class="fragment">没选 $H(b)$，另一边只能补上 $M(a)$：$M(b)\rightarrow M(a)$</li>
+                </ul>
+                <p class="fragment">其余三种组合一样，代码里不用硬写四类讨论</p>
+            </div>
+            <sd-animation src="../../animation/满汉全席/建模.js"
+                description="一位评委的两个补选边"
+                style="width: 640px; height: 360px;"></sd-animation>
+        </div>
     </section>
     <section>
         <h2>满汉全席</h2>
+        <p>把“满足这个要求”和“违背这个要求”封装起来，建边只剩两句：</p>
         <codeblock>
             <script type="text/template">
                 int Man(int x) { // 某个材料 x 对应的满式点

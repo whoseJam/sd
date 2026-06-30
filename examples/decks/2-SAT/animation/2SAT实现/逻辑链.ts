@@ -21,9 +21,9 @@ const dag = new Dag({
   targetNode: svg,
   nodes,
   edges,
-  radius: 22,
+  radius: 24,
   mathLabel: true,
-  fontSize: 15,
+  fontSize: 14,
 });
 
 sd.main(async () => {

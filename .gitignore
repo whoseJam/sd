@@ -5,6 +5,7 @@
 /.VSCodeCounter
 /.playwright-mcp
 /.claude/
+/.opencode/
 node_modules
 dist
 !packages/sd-agents/dist
