@@ -11,13 +11,19 @@
 - Node.js 20+
 - pnpm
 - Bun，用于 `pnpm open`、`pnpm start`、`pnpm snap`
+- Git LFS，用于拉取 `packages/assets/fonts/` 下的字体
 
 首次使用这个仓库：
 
 ```bash
+git lfs install
+git clone <repo-url>
+cd sd
 pnpm install
 pnpm build
 ```
+
+如果 clone 时没有启用 Git LFS，先在仓库里跑一次 `git lfs pull`，再重新构建。
 
 ## 最常用的预览流程
 
