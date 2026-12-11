@@ -183,15 +183,29 @@ Use `ArrayView({ values, startIndex, x, y })` for cells containing strings, numb
 
 Prefer the modern APIs for new animations. The explicit `sd.pmake` namespace is a limited archived-authoring entry used by `pnpm legacy unified` for three verified historical samples, not the default creation API or a promise of full PMake compatibility.
 
-### Instantaneous setup before a fade
+### Explicit assignment boundaries
 
-For a hidden node, place its geometry at the animation start separately from its opacity transition:
+A setter outside node `startAnimate` / `endAnimate` records an instantaneous action. A setter between them interpolates with the node's delay, duration and easing. `endAnimate` ends authoring configuration; it does not play, wait or advance time. Set initial geometry before starting the animated property changes:
 
 ```ts
-sd.animate({ duration: 300 }, () => {
-  node.atStart((node) => node.setX(100).setY(50));
-  node.setOpacity(1);
-});
+node.setX(100).setY(50).setOpacity(0);
+node.startAnimate({ duration: 300 });
+node.setOpacity(1);
+node.endAnimate();
 ```
 
-`atStart` records zero-duration changes for that node at the current interval's delay, then restores its previous timing, including on error. The callback must be synchronous; other nodes need their own explicit timing. Deferred reactive effects are outside this node-local override. Different timing intervals on the same property remain separate timeline instructions. Hidden ArrayPointer, ArrayBrace and Focus components place their geometry before fading; later visible target changes still interpolate. Rollback fades them out before restoring their hidden pose, and replay places them before fading again.
+Drawing a line needs no special effect method:
+
+```ts
+line.setSourcePoint(100, 50).setTargetPoint(200, 50);
+line.setStrokeDashArray([0, 100]);
+line.startAnimate({ duration: 300 });
+line.setStrokeDashArray([100, 0]);
+line.endAnimate();
+```
+
+`sd.animate` explicitly supplies timing to the assignments in its synchronous callback. Linked attribute listeners inherit the triggering assignment's timing, including zero duration. Nested setup and sub-animations restore the exact previous local timing state and easing. Unrelated later assignments do not inherit it.
+
+Reactive effects retain their actual changed dependencies' timing across an outer batch, through cached computed values and dynamic dependency branches. If one effect combines dependencies modified with different intervals or easing, an untimed visual output throws a timing conflict. Split the steps or explicitly configure the output node's timing; never assume last-write timing. `peek` and `untracked` reads do not contribute timing dependencies.
+
+`node.atStart(node => node.setX(100))` is available for deliberate zero-duration setup inside an existing interval. Normal placement before `startAnimate` does not need it. Hidden ArrayPointer, ArrayBrace and Focus implement their entry lifecycle by explicitly placing their geometry before the root fades, as the original PMake components did; later visible target changes still interpolate. Rollback fades them out before restoring their hidden pose, and replay places them before fading again.

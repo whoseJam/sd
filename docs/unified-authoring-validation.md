@@ -47,12 +47,22 @@ SVG 的 translate 原先把正 y 直接写进 DOM，包围盒却将它当数学�
 
 ## 验证证据与边界
 
-自动测试：核心 253 项、组件 26 项、CLI 30 项，共 309 项。新增检查覆盖数学平移与包围盒、HTML 控件的中间几何、延迟入场、新挂载与已有节点转移边界、非零及负起始下标、稳定单元身份、不同尺寸数组之间的转移、内容退出、索引与身份指针、范围订阅清理、函数投影与裁剪、聚焦和旧帧编辑禁用。
+自动测试：核心 264 项、组件 29 项、CLI 30 项，共 323 项。新增检查覆盖数学平移与包围盒、HTML 控件的中间几何、延迟入场、新挂载与已有节点转移边界、非零及负起始下标、稳定单元身份、不同尺寸数组之间的转移、内容退出、索引与身份指针、范围订阅清理、函数投影与裁剪、聚焦和旧帧编辑禁用。
 
 真实 macOS Chrome 检查四个独立页面：队列连续三次入队、一次出队，出队按 0 / 75 / 150 / 225 / 299 / 300ms 采样，回退和重播恢复同一组单元；KMP 完成 34 个播放阶段，回退五步后重播并对比数组及指针状态；三条多项式曲线在各自淡入中点的 opacity 为 0.5；新 API 示例验证跨数组转移和曲线中间态，并完成回退、重播。全部页面只请求一次当前 `sd.js`，没有请求归档运行时或外站。
 
-KMP 第 0 → 1 帧增加独立中间态验证：0 / 1 / 75 / 150 / 225 / 299 / 300ms 的两根箭杆、箭头形状及标签坐标完全相同，根组 opacity 跟随 easeInOut，150ms 为 0.5；回退先淡出再恢复隐藏几何，重播先就位再淡入。组件测试同时覆盖延迟入场、隐藏后换目标重现，以及已显示时继续插值移动。此前端点检查没有覆盖这一入场缺陷；修复前后的采样保存在 `dist/unified/kmp-entry-before.json` 与 `kmp-entry-after.json`，中点截图保存在 `dist/snapshots/unified/kmp-entry-before-midpoint.png` 与 `kmp-entry-after-midpoint.png`。
+KMP 第 0 → 1 帧增加独立中间态验证：0 / 1 / 75 / 150 / 225 / 299 / 300ms 的两根箭杆、箭头形状及标签坐标完全相同，根组 opacity 跟随 easeInOut，150ms 为 0.5；回退先淡出再恢复隐藏几何，重播先就位再淡入。组件测试同时覆盖延迟入场、隐藏后换目标重现，以及已显示时继续插值移动。此前端点检查没有覆盖这一入场缺陷；修复前后的采样保存在 `dist/unified/sd-kmp-entry-before.json` 与 `sd-kmp-entry-after.json`，中点截图保存在 `dist/snapshots/unified/sd-kmp-entry-before-midpoint.png` 与 `sd-kmp-entry-after-midpoint.png`。
 
 Reveal 检查四页逐一加载，队列在 iframe 内点击三次入队，检查按钮、单元、坐标系和公式在 820×400 的内嵌区域内，以及单一画布。测量重载的 `Reload (not an error)` 保留为已知控制诊断；没有忽略其他异常。浏览器结果在 `dist/unified/browser-verification.json`、`dist/unified/deck-verification.json`，截图在 `dist/snapshots/unified/`。
 
 这批没有把原始整套课件正文全部迁入新播放器，自定义内容在插入、内容替换和显式布局操作时居中，尚未自动监听任意图元内部的尺寸变化。没有完成旧版 effect / freeze、通用 childAs、全部图树类、网格、文本内容变形及所有历史样式的映射，也没有重复宣称此前 318 个入口中的运行错误已经全数解决。下一批应以实际课件的依赖分布选择公共能力，继续扩大原文接入与完整课件验收范围，避免逐动画堆特殊补丁。
+
+## 显式动画边界的全过程回归
+
+进一步检查发现，第一次入场之外也存在同类错误。修复前的 KMP 第 18 步再次调用 updateLine 时，source / target 写在历史 startAnimate 外，却因前一次 pointStoT 的 Context 恢复错误而被记录成 300ms 插值。不能用“所有隐藏对象几何瞬移”替代这条作者已表达的边界。现在 Context 同时恢复原有 delay、duration、easing 和有无局部动画覆盖，结束后不会把继承的作用域变成持续的节点局部配置。
+
+底层属性监听器同步继承来源赋值的时间参数，级联到箭头和标签；回调执行完即恢复环境。响应式来源时序跨外层 batch 保存，computed 缓存和分支切换仍由既有 signals 引擎计算。实际依赖在不同时间区间或 easing 修改时，不显式指定输出时间的视觉赋值报冲突；可以拆开步骤或配置输出节点的时间，数据继续保持编排态。数组内部初始化也改为临时覆盖并恢复调用者时间参数。
+
+真实 Chrome 对完整 KMP 34 个步骤逐步采样 0 / 1 / 75 / 150 / 225 / 299 / 300ms，核查非指针辅助线的端点指令为零时长、绘制期间端点固定、箭头与指针端点不脱离。每一步都进行反向播放和重播，并比较重播终态。修复前记录 20 条指令或中间态违规，修复后为 0，未出现脚本异常。记录在 `dist/unified/kmp-boundaries-before.json` 与 `kmp-boundaries-after.json`，第 18 步中点对照在 `dist/snapshots/unified/kmp-boundaries-before-frame-18.png` 与 `kmp-boundaries-after-frame-18.png`。这 20 条是同类缺陷的多项检查结果，不代表 20 个独立根因。
+
+补充 Chrome 当前 UMD 验证：带 100ms 动画的属性监听器修改响应式数据，effect 在外层 batch 结束后仍以 100ms 插值，中点及回退、重播正确；100ms 与 300ms 的混合来源会显式报冲突。结果在 `dist/unified/reactive-boundaries.json`。核心与组件测试同时覆盖时序不泄漏、显式输出覆盖、动态 computed 分支、缓存读取、peek / untracked、subscribe、普通 dash 属性绘制、原始 Line 箭头联动和反复使用历史画线入口。无需修改历史算法脚本或给每处位置赋值补 atStart。

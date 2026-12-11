@@ -15,6 +15,7 @@ import {
   type TweenFn,
 } from "@/animate/parametric-action";
 import { animationOptions, deferAttribute } from "@/animate/scope";
+import { withAnimationTimings } from "@/animate/timing";
 import { Window } from "@/animate/window";
 import {
   aabbContainsPoint,
@@ -25,6 +26,7 @@ import {
   transformPoint,
 } from "@/math/aabb";
 import { EasingFunction as T } from "@/math/easing-function";
+import { batch } from "@/reactive/state";
 
 export type Percent = `${number}%`;
 export type NumberOrPercent = number | Percent;
@@ -112,7 +114,7 @@ export abstract class SDNode {
   }
 
   startSubAnimate() {
-    const context = new Context(this);
+    const context = new Context(this, this.captureAnimationTiming());
     this.subAnimates.push(context);
     return this;
   }
@@ -140,14 +142,24 @@ export abstract class SDNode {
     return this;
   }
 
-  /** Records synchronous setup at the start of this node's current interval. */
-  atStart(changes: (node: this) => void): this {
+  private captureAnimationTiming(): () => void {
     const saved = {
       hasLocalAnimation: this.hasLocalAnimation,
       delay: this.delayMs,
       duration: this.durationMs,
       timing: this.timingFunction,
     };
+    return () => {
+      this.hasLocalAnimation = saved.hasLocalAnimation;
+      this.delayMs = saved.delay;
+      this.durationMs = saved.duration;
+      this.timingFunction = saved.timing;
+    };
+  }
+
+  /** Records synchronous setup at the start of this node's current interval. */
+  atStart(changes: (node: this) => void): this {
+    const restore = this.captureAnimationTiming();
     this.startAnimate({ delay: this.delay(), duration: 0 });
     try {
       const result: unknown = changes(this);
@@ -158,10 +170,7 @@ export abstract class SDNode {
       )
         throw new TypeError("atStart() requires synchronous changes");
     } finally {
-      this.hasLocalAnimation = saved.hasLocalAnimation;
-      this.delayMs = saved.delay;
-      this.durationMs = saved.duration;
-      this.timingFunction = saved.timing;
+      restore();
     }
     return this;
   }
@@ -673,11 +682,11 @@ export abstract class SDNode {
     vo: AttrsOf<this>[K],
     interp?: InterpKind<AttrsOf<this>[K]>,
   ): this {
+    const delay = this.delay();
+    const duration = this.duration();
+    const timing = this.getTimingFunction();
     (this.attributes as AttrsOf<this>)[key] = vn;
     if (interp && Window.SHOULD_INTERP) {
-      const delay = this.delay();
-      const duration = this.duration();
-      const timing = this.getTimingFunction();
       deferAttribute(this, key, vo, delay, duration, (source) =>
         Animate.push(
           new Action(
@@ -693,7 +702,14 @@ export abstract class SDNode {
         ),
       );
     } else if (object) this.renderAttribute(object, key, vn);
-    this.listeners[key]?.forEach((listener) => listener(vn, vo));
+    if (this.listeners[key]?.length)
+      withAnimationTimings(
+        [{ delay, duration, easing: T.toEasingFunction(timing) }],
+        () =>
+          batch(() =>
+            this.listeners[key].forEach((listener) => listener(vn, vo)),
+          ),
+      );
     return this;
   }
 }

@@ -1,4 +1,4 @@
-import { Animate, Group, Rect, animate, color } from "@whosejam/sd-core";
+import { Animate, Group, Line, Rect, animate, color } from "@whosejam/sd-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Window } from "@/animate/window";
@@ -7,6 +7,7 @@ import { Status } from "@/interact/status";
 import { PathEngine } from "@/node/path/path-engine";
 import { FontManager } from "@/node/text/text-engine/opentype";
 
+import { ArrowHead } from "../src/arrow-head.js";
 import {
   ArrayView,
   ArrayPointer,
@@ -366,6 +367,77 @@ describe("shared structural authoring", () => {
     list.replay().forceToFinish();
     expect(attribute(focus.box, "y")).toBe(-85);
   });
+  it("keeps a primitive arrowhead attached during explicitly timed line motion", () => {
+    const line = new Line({ x1: 20, y1: 10, x2: 20, y2: 40 });
+    const arrow = new ArrowHead(line);
+    stage();
+    line
+      .startAnimate({ delay: 20, duration: 100, easing: (time) => time })
+      .setX1(120)
+      .setX2(120)
+      .endAnimate();
+    const list = Animate.currentActionList;
+    const actions = list.actionsMap.get(arrow.path).d;
+    expect(actions.map(({ l, r }) => [l, r])).toEqual([[20, 120]]);
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1020);
+    for (const elapsed of [25, 50, 75, 100]) {
+      list.tick(1020 + elapsed);
+      const head = arrow.path.getRootRenderNode().element().getAttribute("d")!;
+      const tip = head.match(/^M\s*([-\d.]+)[,\s]+([-\d.]+)/)!;
+      expect(Number(tip[1])).toBeCloseTo(attribute(line, "x2"));
+      expect(Number(tip[2])).toBeCloseTo(attribute(line, "y2"));
+    }
+    stage();
+    line.setX1(220).setX2(220);
+    expect(Animate.currentActionList.actionsMap.get(arrow.path).d[0].r).toBe(0);
+  });
+
+  it("does not leak drawing timing into later historical line placement", () => {
+    const line = new pmake.Line(Root.group).opacity(0);
+    stage();
+    const draw = (x: number) => {
+      line
+        .opacity(1)
+        .source(x, 50)
+        .target(x + 100, 50);
+      line
+        .startAnimate({ duration: 100, easing: (time) => time })
+        .pointStoT()
+        .endAnimate()
+        .arrow();
+    };
+    draw(100);
+    stage();
+    line.startAnimate({ duration: 100 }).opacity(0).arrow(null).endAnimate();
+    stage();
+    draw(300);
+    const list = Animate.currentActionList;
+    for (const key of ["x1", "y1", "x2", "y2"]) {
+      expect(list.actionsMap.get(line.node)[key][0].r).toBe(0);
+    }
+    list.firstTick();
+    list.tick(1000);
+    for (const elapsed of [25, 50, 75, 100]) {
+      list.tick(1000 + elapsed);
+      expect(attribute(line.node, "x1")).toBe(300);
+      expect(attribute(line.node, "x2")).toBe(400);
+    }
+    expect(line.node.duration()).toBe(0);
+    list.forceToFinish();
+    list.rollback().forceToFinish();
+    list.replay().forceToFinish();
+    expect(attribute(line.node, "x1")).toBe(300);
+  });
+
+  it("restores caller timing after array content initialization", () => {
+    const content = new Rect({ width: 20, height: 10 });
+    content.startAnimate({ delay: 15, duration: 90, easing: (time) => time });
+    new ArrayView({ values: [content] });
+    expect([content.delay(), content.duration()]).toEqual([15, 90]);
+  });
+
   it("routes the historical array facade into the same component and translates screen coordinates once", () => {
     const array = new pmake.Array(Root.group).pushArray("AB").start(1).y(80);
     expect(array.view).toBeInstanceOf(ArrayView);

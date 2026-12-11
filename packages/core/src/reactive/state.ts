@@ -1,12 +1,6 @@
-import { batch, signal } from "@preact/signals-core";
+import { batch, signal } from "@/reactive/timing";
 
-export {
-  batch,
-  computed,
-  effect,
-  signal,
-  untracked,
-} from "@preact/signals-core";
+export { batch, computed, effect, signal, untracked } from "@/reactive/timing";
 export type { ReadonlySignal, Signal } from "@preact/signals-core";
 
 const proxies = new WeakMap<object, object>();

@@ -1,12 +1,10 @@
-import type { SDEasingFunction } from "@/math/easing-function";
+import type { AnimationOptions } from "@/animate/timing";
 
+import { normalizeTiming, withAnimationTimings } from "@/animate/timing";
 import { batch } from "@/reactive/state";
 
-export interface AnimationOptions {
-  duration?: number;
-  delay?: number;
-  easing?: SDEasingFunction;
-}
+export { animationOptions } from "@/animate/timing";
+export type { AnimationOptions } from "@/animate/timing";
 
 interface PendingAttribute {
   delay: number;
@@ -16,15 +14,10 @@ interface PendingAttribute {
 }
 
 interface AnimationScope {
-  options: AnimationOptions;
   pending: Map<object, Map<string, PendingAttribute[]>>;
 }
 
 let currentScope: AnimationScope | undefined;
-
-export function animationOptions(): AnimationOptions | undefined {
-  return currentScope?.options;
-}
 
 export function deferAttribute<T>(
   target: object,
@@ -71,12 +64,14 @@ export function animate(options: AnimationOptions, changes: () => void): void {
       throw new RangeError(`${name} must be finite and non-negative`);
   }
   const scope: AnimationScope = {
-    options: { ...options },
     pending: new Map(),
   };
   currentScope = scope;
   try {
-    const result: unknown = batch(changes);
+    const result: unknown = withAnimationTimings(
+      [normalizeTiming(options)],
+      () => batch(changes),
+    );
     if (
       result &&
       typeof result === "object" &&

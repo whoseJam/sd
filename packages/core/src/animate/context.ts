@@ -4,29 +4,26 @@ export class Context {
   target: SDNode;
   start: number;
   duration: number;
-  constructor(target: SDNode) {
+  private easing: ReturnType<SDNode["getTimingFunction"]>;
+  constructor(
+    target: SDNode,
+    private restore: () => void,
+  ) {
     this.target = target;
     this.start = target.delay();
     this.duration = target.duration();
+    this.easing = target.getTimingFunction();
   }
 
   till(l: number, r: number) {
-    if (this.duration > 0) {
-      this.target.endAnimate();
-      this.target.startAnimate({
-        delay: this.start + this.duration * l,
-        duration: this.duration * (r - l),
-      });
-    }
+    this.target.startAnimate({
+      delay: this.start + this.duration * l,
+      duration: this.duration * (r - l),
+      easing: this.easing,
+    });
   }
 
   recover() {
-    if (this.duration > 0) {
-      this.target.endAnimate();
-      this.target.startAnimate({
-        delay: this.start,
-        duration: this.duration,
-      });
-    }
+    this.restore();
   }
 }

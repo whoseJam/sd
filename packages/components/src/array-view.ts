@@ -217,10 +217,9 @@ export class ArrayView {
       fontSize: 20,
       fill: palette.black,
     });
-    label
-      .startAnimate({ duration: 0 })
-      .setCenter(this.width / 2, this.y + this.height / 2)
-      .endAnimate();
+    label.atStart((node) =>
+      node.setCenter(this.width / 2, this.y + this.height / 2),
+    );
     const content = value instanceof SDNode ? value : label;
     if (content !== label) {
       group.appendChild(content);
@@ -235,19 +234,17 @@ export class ArrayView {
       content,
     };
     this.entries.splice(position, 0, entry);
-    group
-      .startAnimate({ duration: 0 })
-      .setTranslate(this.x + position * (this.width + this.gap), 0)
-      .endAnimate();
+    group.atStart((node) =>
+      node.setTranslate(this.x + position * (this.width + this.gap), 0),
+    );
     if (content !== label) {
       const bounds = content.getLocalBox();
-      content
-        .startAnimate({ duration: 0 })
-        .setTranslate(
+      content.atStart((node) =>
+        node.setTranslate(
           this.width / 2 - bounds.x - bounds.width / 2,
           this.y + this.height / 2 - bounds.y - bounds.height / 2,
-        )
-        .endAnimate();
+        ),
+      );
     }
     this.relayout(entry);
     group.setOpacity(1);

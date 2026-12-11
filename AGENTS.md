@@ -116,6 +116,7 @@ Low-level gulp tasks require `-o <output-dir>`.
 
 - `components` depends on core and layout; core must not import components. The sd meta-package exposes all three.
 - Opt-in reactive authoring state lives in core's `reactive/`; `animate/scope.ts` batches writes into the existing Action timeline. Playback rollback restores visuals, not JS authoring variables.
+- Node startAnimate/endAnimate delimit interpolation; assignments outside explicit timing are instantaneous timeline actions. Internal listeners inherit source timing. Sub-animation contexts restore the exact local override and easing. `reactive/timing.ts` adds timing provenance to public signals APIs, without replacing their dependency scheduler; conflicting dependency timings require explicit output timing or separate steps.
 - `__deprecated__/pmake/` holds immutable, checksummed source archives. `pnpm legacy` verifies them and builds isolated playback copies under `dist/legacy/`. Never repair or format the archive originals; record changes to playback copies in provenance.
 
 ### `@whosejam/sd-reveal`
