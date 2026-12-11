@@ -14,6 +14,7 @@ import {
   type TweenBounds,
   type TweenFn,
 } from "@/animate/parametric-action";
+import { animationOptions, deferAttribute } from "@/animate/scope";
 import { Window } from "@/animate/window";
 import {
   aabbContainsPoint,
@@ -70,6 +71,7 @@ export abstract class SDNode {
   protected subAnimates: Array<Context> = [];
   protected timingFunction: ((t: number) => number) | undefined = undefined;
   protected ready: boolean = false;
+  private hasLocalAnimation = false;
   protected attributes: SDNodeAttributes = {
     opacity: 1,
     scale: [1, 1],
@@ -103,7 +105,9 @@ export abstract class SDNode {
   }
 
   getTimingFunction(): ((t: number) => number) | undefined {
-    return this.timingFunction;
+    return this.hasLocalAnimation || !animationOptions()
+      ? this.timingFunction
+      : T.toEasingFunction(animationOptions().easing);
   }
 
   startSubAnimate() {
@@ -128,6 +132,7 @@ export abstract class SDNode {
     duration?: number;
     easing?: SDEasingFunction;
   }) {
+    this.hasLocalAnimation = true;
     this.delayMs = args?.delay ?? 0;
     this.durationMs = args?.duration ?? 300;
     this.timingFunction = T.toEasingFunction(args?.easing);
@@ -140,6 +145,7 @@ export abstract class SDNode {
    * @returns The current component instance for method chaining.
    */
   endAnimate(): this {
+    this.hasLocalAnimation = false;
     this.delayMs = 0;
     this.durationMs = 0;
     this.timingFunction = undefined;
@@ -188,14 +194,20 @@ export abstract class SDNode {
    * @returns The delay duration in milliseconds.
    */
   delay() {
-    return this.delayMs;
+    return this.hasLocalAnimation
+      ? this.delayMs
+      : (animationOptions()?.delay ?? this.delayMs);
   }
 
   /**
    * Gets the duration of current animation sequence.
    */
   duration() {
-    return this.durationMs;
+    return this.hasLocalAnimation
+      ? this.durationMs
+      : animationOptions()
+        ? (animationOptions().duration ?? 300)
+        : this.durationMs;
   }
 
   /**
@@ -625,16 +637,21 @@ export abstract class SDNode {
   ): this {
     (this.attributes as AttrsOf<this>)[key] = vn;
     if (interp && Window.SHOULD_INTERP) {
-      Animate.push(
-        new Action(
-          this.delay(),
-          this.delay() + this.duration(),
-          vo,
-          vn,
-          interp(object, key),
-          this.timingFunction,
-          this,
-          key,
+      const delay = this.delay();
+      const duration = this.duration();
+      const timing = this.getTimingFunction();
+      deferAttribute(this, key, vo, (source) =>
+        Animate.push(
+          new Action(
+            delay,
+            delay + duration,
+            source,
+            vn,
+            interp(object, key),
+            timing,
+            this,
+            key,
+          ),
         ),
       );
     } else if (object) this.renderAttribute(object, key, vn);

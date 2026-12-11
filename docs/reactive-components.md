@@ -1,0 +1,60 @@
+# 结构组件与显式响应式
+
+融合后的新创作路径使用当前 SD 的图元和动作时间线。`ArrayView`、`GraphView`、`TreeView` 来自 `@whosejam/sd-components`，也由 `@whosejam/sd` 统一导出。历史 API 继续在隔离的归档运行时播放，不混入新图元的实现。
+
+## 已确认的状态语义
+
+通用响应式显式启用，不自动代理所有图元。`reactive` 包装普通对象和数组，`signal` / `computed` / `effect` / `batch` / `untracked` 提供通用依赖。调度采用 `@preact/signals-core`，不重新复制 PMake 的全局 Proxy 调度器。effect 返回解除订阅的函数，组件或场景不再需要绑定时调用它。
+
+算法数据保持 SD 现有的编排态：代码记录动作时读取和修改数据，播放时按既有动作重放。按 p 会恢复画面，普通 JS 变量和响应式数据不会自动回到旧值。不要把响应式数据当作当前播放帧的查询接口；需要当前画面状态时读取渲染结果或使用播放控制。用户已确认这条规则。
+
+```ts
+const state = sd.reactive({ x: 0 });
+const node = new sd.Circle({ cx: 0, cy: 0, r: 20 });
+const dispose = sd.effect(() => {
+  node.setCx(state.x);
+});
+await sd.pause();
+sd.animate({ duration: 600, easing: sd.easing().easeInOut }, () => {
+  state.x = 100;
+});
+await sd.pause();
+dispose();
+```
+
+`animate` 中的数据更新及其同步 effect 在一个批次内结算。同一图元属性的多次写入合并为从最初值到最终值的一条 Action，避免中间推导状态进入画面。新作用域沿用现有插值、暂停、回退系统；没有第二条播放时钟。单个节点显式 `startAnimate` 的参数优先于外部作用域。animate 不支持嵌套；同一批次中需要不同参数时，使用节点的显式 startAnimate，避免 effect 在外层批次结算时产生模糊的时序归属。
+
+`animate` 的回调必须同步，`await sd.pause()` 放在相邻的作用域之间。它不是数据回滚事务：回调抛错会保留已经发生的数据修改和对应动作，继续抛出原始错误，并恢复作用域。依赖计算优先用 computed；批量改变数组或多个字段时用 batch 或 animate。
+
+## 数组
+
+```ts
+const array = new sd.ArrayView({ values: [1, 2, 3], cellWidth: 48 });
+sd.animate({ duration: 500 }, () => {
+  array.swap(0, 2);
+});
+```
+
+`swap` 交换稳定的单元对象及其位置，`setValue` 修改现有单元的数值，两者语义不同。`insert` / `erase` 管理结构并重新布局；`getCell(index)` 返回稳定的 id、group、box 和 label，可继续用原始图元定制样式。`getValues()` 返回编排数据副本。
+
+## 图与树
+
+```ts
+const tree = new sd.TreeView({
+  root: 1,
+  nodes: [{ id: 1 }, { id: 2 }, { id: 3 }],
+  edges: [
+    { source: 1, target: 2 },
+    { source: 2, target: 3 },
+  ],
+});
+sd.animate({ duration: 600 }, () => {
+  tree.reroot(3);
+});
+```
+
+GraphView 管理节点、标签和连线，支持 moveNode、addNode、addEdge、removeNode、removeEdge、环形布局和 DAG 布局。位置变化通过 moveNode 同步标签和线段端点；getNode / getEdge 供样式及特殊效果定制。树组合图视图，验证连通和 n-1 条边，提供 reroot、addChild、removeLeaf，避免继承图的任意增删边接口后破坏树约束。换根保留节点和边的对象身份。
+
+这些是第一批组件原型，不是 PMake 全量组件 API 的替代品。目前连线为直线，不含多重边、自环或自动避障；特殊路径继续用 SD Path / Line 自行制作。绑定几何通过共同目标值与相同时间参数插值；不声称支持任意非线性 tween 的逐帧约束求解。后续 Grid、Pointer、Label、Focus 及完整课件迁移仍在融合计划中。
+
+可运行示例：`pnpm open fusion-structures`，或 `pnpm open fusion` 查看内嵌的 Reveal 课件。组件的 x / y 使用数学坐标，GraphView.moveNode 的位置相对组件原点。前进和回退后可检查数组交换、树换根、节点联动与结构增删。当前组件验证目标为正确性和表达方式，还没有进行多模型 AI 创作成功率实验或大图性能资格测试。

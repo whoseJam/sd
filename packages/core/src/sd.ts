@@ -1,6 +1,17 @@
 import { init } from "@/interact/init";
 init();
 export { Action } from "@/animate/action";
+export { animate } from "@/animate/scope";
+export type { AnimationOptions } from "@/animate/scope";
+export {
+  reactive,
+  signal,
+  computed,
+  effect,
+  batch,
+  untracked,
+} from "@/reactive/state";
+export type { Signal, ReadonlySignal } from "@/reactive/state";
 export { Animate } from "@/animate/animate";
 export { CONTINUE_STAGE, pause, Window } from "@/animate/window";
 export { device } from "@/interact/device";

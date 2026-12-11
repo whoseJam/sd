@@ -62,7 +62,7 @@ function getConfiguration() {
     },
     resolve: {
       extensions: [".js", ".ts", ".jsx", ".tsx"],
-      symlinks: false,
+      symlinks: true,
     },
     externals: { dagre: "dagre" },
     stats: isDev ? "minimal" : "normal",

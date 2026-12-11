@@ -10,6 +10,7 @@ This is a pnpm-workspace monorepo. Library code lives under `packages/`; user co
 packages/
   core/          @whosejam/sd-core          Rendering engine (animate / node / renderer / math / utility / interact)
   layout/        @whosejam/sd-layout        Layout helpers (array / curve / graph / grid / two-node); depends on dagre
+  components/    @whosejam/sd-components    ArrayView / GraphView / TreeView on core primitives and the shared timeline
   sd/            @whosejam/sd              Public meta-package: re-exports core + layout() factory
   include-html/  @whosejam/sd-include-html  DOM walker that inlines <... include-html="./xxx.html"> attributes
   reveal/        @whosejam/sd-reveal        reveal.js integration layer (plugins, MathJax, theme SCSS)
@@ -26,7 +27,7 @@ docs/        Markdown notes
 gulpfile.ts  Workspace-root build entry; tasks live in @whosejam/sd-cli
 ```
 
-The five "compiled" packages (`core`, `layout`, `sd`, `include-html`, `element`) build to `dist/` via tsup with `bundle: true` and `dts: true`. The three framework packages (`reveal`, `webslides`, `impress`) are partially or fully publish-as-source because `main.ts` carries per-deck `DOMAIN` substitution that has to happen at deck build time. `assets` ships vendor blobs as-is.
+The six "compiled" packages (`core`, `layout`, `components`, `sd`, `include-html`, `element`) build to `dist/` via tsup with `bundle: true` and `dts: true`. The three framework packages (`reveal`, `webslides`, `impress`) are partially or fully publish-as-source because `main.ts` carries per-deck `DOMAIN` substitution that has to happen at deck build time. `assets` ships vendor blobs as-is.
 
 Cross-package imports go through workspace deps. The public surface for each compiled package is its `dist/` entry, declared in its `exports` map.
 
@@ -110,6 +111,12 @@ Low-level gulp tasks require `-o <output-dir>`.
 
 - Exposes one factory: `import { layout } from "@whosejam/sd-layout"; const L = layout();` returns an object bundling every layout class.
 - Path alias `@/*` resolves to layout's src first, then core's src, so layouts can `import * as sd from "@/sd"`.
+
+### Structural views and historical playback
+
+- `components` depends on core and layout; core must not import components. The sd meta-package exposes all three.
+- Opt-in reactive authoring state lives in core's `reactive/`; `animate/scope.ts` batches writes into the existing Action timeline. Playback rollback restores visuals, not JS authoring variables.
+- `__deprecated__/pmake/` holds immutable, checksummed source archives. `pnpm legacy` verifies them and builds isolated playback copies under `dist/legacy/`. Never repair or format the archive originals; record changes to playback copies in provenance.
 
 ### `@whosejam/sd-reveal`
 

@@ -125,7 +125,7 @@ export function DAGLayout<TLink>(
   // Configure graph settings
   graph.setGraph({
     rankdir: direction,
-    align: align,
+    ...(align === "C" ? {} : { align }),
     ranksep: rankSep,
     nodesep: nodeSep,
   });

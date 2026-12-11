@@ -22,7 +22,8 @@
     "stop": "bun packages/cli/src/serve.ts stop",
     "open": "bun packages/cli/src/view.ts show",
     "close": "bun packages/cli/src/view.ts hide",
-    "snap": "bun packages/cli/src/snap.ts"
+    "snap": "bun packages/cli/src/snap.ts",
+    "legacy": "bun packages/cli/src/legacy.ts"
   },
   "devDependencies": {
     "@svgdotjs/svg.js": "^3.2.0",

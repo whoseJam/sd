@@ -8,6 +8,14 @@ priority: high
 
 Everything in this skill is reachable via `import * as sd from "@whosejam/sd"`. The meta-package re-exports all of `@whosejam/sd-core` flat plus the `layout()` factory from `@whosejam/sd-layout`.
 
+## Structural views and explicit reactivity
+
+`sd.ArrayView`, `sd.GraphView`, and `sd.TreeView` manage common structures using the same primitive nodes and timeline. Array `swap` moves stable cells; `setValue` changes the value in a cell. Tree `reroot` keeps node identity; use `addChild` / `removeLeaf` for valid tree edits. `getCell`, `getNode`, and `getEdge` expose primitives for styling. Graph geometry changes go through `moveNode` so labels and incident lines update together. Self-loops and parallel edges need custom paths.
+
+Use `sd.reactive` for opt-in plain object / array state, or `sd.signal` and `sd.computed` for derived values. `sd.effect` returns a disposer. `sd.animate({ duration, delay, easing }, () => { ... })` batches synchronous changes and schedules resulting visual updates on the normal SD timeline. Use `sd.batch` for multiple data changes without choosing animation timing; use `sd.untracked` for reads that should not subscribe. Put `await sd.pause()` between animate calls, never inside them.
+
+This is authoring state: P restores the picture, while JS variables and reactive state retain their authored values. Do not use model data to query the current displayed frame. Explicit node `startAnimate` timing overrides the surrounding animate scope. The `fusion-structures` example demonstrates swaps, rerooting and graph motion.
+
 ## Root canvas and lifecycle
 
 ```ts
