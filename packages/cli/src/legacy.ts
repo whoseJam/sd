@@ -21,6 +21,7 @@ import {
   readLegacyCatalog,
   topLevelDecks,
 } from "./legacy-catalog.js";
+import { buildUnifiedSamples } from "./unified-samples.js";
 import { copyVendorAssets } from "./utils.js";
 
 const repo = process.env.REPO ?? process.cwd();
@@ -89,6 +90,13 @@ function writeIndex(): void {
 async function main(): Promise<void> {
   const [command, snapshotId, ...flags] = process.argv.slice(2);
   const catalog = readLegacyCatalog(archiveRoot);
+  if (command === "unified") {
+    await buildUnifiedSamples(
+      archiveRoot,
+      path.join(path.dirname(outputRoot), "unified"),
+    );
+    return;
+  }
   if (command === "list") {
     for (const snapshot of catalog.snapshots) {
       console.log(

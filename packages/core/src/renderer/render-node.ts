@@ -153,8 +153,8 @@ export class RenderNode {
     }
     const node: RenderNode = element;
     const l = node.delay();
-    const r = node.delay() + node.duration();
     const source = node.targetLayer;
+    const r = source ? l + node.duration() : l;
     const target = this;
     const ref = source ? node.element().nextSibling : null;
     function structure(t: number) {
@@ -184,8 +184,8 @@ export class RenderNode {
       return this;
     }
     const l = element.delay();
-    const r = element.delay() + element.duration();
     const source = element.targetLayer;
+    const r = source ? l + element.duration() : l;
     const target = this;
     const ref = source ? element.element().nextSibling : null;
     function structure(t: number) {
@@ -215,8 +215,8 @@ export class RenderNode {
       return this;
     }
     const l = element.delay();
-    const r = element.delay() + element.duration();
     const source = element.targetLayer;
+    const r = source ? l + element.duration() : l;
     const target = this;
     const ref = source ? element.element().nextSibling : null;
     function structure(t: number) {

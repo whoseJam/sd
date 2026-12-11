@@ -10,6 +10,17 @@ export const FIRST_INTER_STAGE = -4;
 export const CONTINUE_STAGE = -5;
 
 export class Window {
+  private static playbackListeners = new Set<() => void>();
+  static onPlaybackChange(listener: () => void): () => void {
+    this.playbackListeners.add(listener);
+    listener();
+    return () => {
+      this.playbackListeners.delete(listener);
+    };
+  }
+  static notifyPlaybackChange(): void {
+    for (const listener of this.playbackListeners) listener();
+  }
   static DEBUG = true;
   static RATE = 1;
   static ACTION_TICK = 0;
@@ -133,6 +144,7 @@ function promiseOfFirstInterFrame(): Promise<void> {
   if (Window.MAXIMUM_FRAME !== Window.CURRENT_FRAME)
     throw new Error("Prevent Execution (Not an Error)");
   Window.IS_INTERACTING = true;
+  Window.notifyPlaybackChange();
   S.updateFrameStatus();
   return new Promise(function (resolve) {
     const fn = function () {
@@ -147,6 +159,7 @@ function promiseOfFirstInterFrame(): Promise<void> {
 
 function promiseOfLastInterFrame(): Promise<void> {
   Window.IS_INTERACTING = false;
+  Window.notifyPlaybackChange();
   S.updateFrameStatus();
   return Promise.resolve();
 }

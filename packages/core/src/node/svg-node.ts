@@ -40,6 +40,15 @@ export abstract class SDSVGNode extends SDNode {
     };
   }
 
+  renderAttribute(renderer: RenderNode, key: string, value: unknown) {
+    if (key === "translate") {
+      const [x, y] = value as [number, number];
+      renderer.setAttribute(key, [x, -y]);
+      return;
+    }
+    super.renderAttribute(renderer, key, value);
+  }
+
   get fill(): SDRGBAColor {
     return this.attributes.fill;
   }

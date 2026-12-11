@@ -55,3 +55,7 @@ pnpm legacy catalog
 `packages/assets/snap.svg.js` 来自 PMake 的 assets，保留 Snap.svg 0.5.0 的 Apache 2.0 声明。`packages/assets/chalkboard/` 的图片及 LICENSE 来自 npm `reveal.js-plugins@4.6.0`（<https://registry.npmjs.org/reveal.js-plugins/-/reveal.js-plugins-4.6.0.tgz>），替换旧代码中不固定版本的 CDN 图片地址。
 
 Font Awesome 6.4.0 样式对应的字体和 LICENSE 来自 `@fortawesome/fontawesome-free@6.4.0`（<https://registry.npmjs.org/@fortawesome/fontawesome-free/-/fontawesome-free-6.4.0.tgz>）。字体保存在 `packages/assets/font-awesome/webfonts/`，原样式的字体路径改为指向该目录，避免离线课件的工具图标缺失。辅助模块恢复、相对路径和明显语法笔误也只修复播放副本，见 provenance 和 [首批验收记录](../../docs/fusion-verification.md)。
+
+## 当前 SD 的统一组件样例
+
+`pnpm legacy unified` 校验并编译普通队列、KMP 匹配和多项式与函数的原始入口及辅助代码，显式接到当前 SD 的 `pmake` 创作命名空间。运行前先 `pnpm -r build` 和 `pnpm exec gulp sd -o dist`；输出为 `dist/unified/index.html`，课件示例使用 `pnpm open unified`。三份样例共享当前组件和时间线，不给它们分别配置历史引擎。范围、原文校验和验证结果见 [统一创作验证](../../docs/unified-authoring-validation.md)，不代表全部历史内容已经适配。

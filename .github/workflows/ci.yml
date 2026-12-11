@@ -45,3 +45,6 @@ jobs:
 
       - run: pnpm check:gen
         name: sd-agents source vs dist drift
+
+      - run: pnpm exec gulp sd -o dist && pnpm legacy unified
+        name: unified runtime archived-source samples

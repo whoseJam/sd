@@ -1,6 +1,6 @@
 # 结构组件与显式响应式
 
-融合后的新创作路径使用当前 SD 的图元和动作时间线。`ArrayView`、`GraphView`、`TreeView` 来自 `@whosejam/sd-components`，也由 `@whosejam/sd` 统一导出。历史 API 继续在隔离的归档运行时播放，不混入新图元的实现。
+融合后的新创作路径使用当前 SD 的图元和动作时间线。`ArrayView`、`GraphView`、`TreeView` 来自 `@whosejam/sd-components`，也由 `@whosejam/sd` 统一导出。归档运行时保留为历史对照；显式 `pmake` 创作入口已用三份未改算法的旧样例验证同一套组件和当前时间线，范围与证据见 [统一创作验证](unified-authoring-validation.md)。
 
 ## 已确认的状态语义
 
@@ -66,3 +66,23 @@ GraphView 管理节点、标签和连线，支持 moveNode、addNode、addEdge�
 这些是第一批组件原型，不是 PMake 全量组件 API 的替代品。目前连线为直线，不含多重边、自环或自动避障；特殊路径继续用 SD Path / Line 自行制作。绑定几何通过共同目标值与相同时间参数插值；不声称支持任意非线性 tween 的逐帧约束求解。后续 Grid、Pointer、Label、Focus 及完整课件迁移仍在融合计划中。
 
 可运行示例：`pnpm open fusion-structures`，或 `pnpm open fusion` 查看内嵌的 Reveal 课件。组件的 x / y 使用数学坐标，GraphView.moveNode 的位置相对组件原点。前进和回退后可检查数组交换、树换根、节点联动与结构增删。当前组件验证目标为正确性和表达方式，还没有进行多模型 AI 创作成功率实验或大图性能资格测试。
+
+## 通用组件的下一批能力
+
+数组支持 `startIndex`、`setStartIndex`、`setPosition`、任意 SDNode 内容，以及 `source.transferTo(index, target, destination)`；目标下标默认为目标尾部。转移保留原单元身份和 DOM，并采用目标数组的尺寸。`getCell(index).content` 返回实际内容图元，`label` 是保留的文字槽位。`ArrayPointer` 可绑定索引或稳定单元，`ArrayBrace` 绑定范围并随布局变化。`CoordinatePlane` 提供笛卡尔函数采样与投影，`Focus` 显式记录目标几何的聚焦变化。
+
+```ts
+const source = new sd.ArrayView({
+  values: [new sd.Circle({ r: 12 })],
+  startIndex: 1,
+});
+const target = new sd.ArrayView({ values: [2], startIndex: 1, x: 200 });
+const cell = source.getCell(1);
+const pointer = new sd.ArrayPointer(target, { label: "same cell" });
+sd.animate({ duration: 600 }, () => {
+  source.transferTo(1, target);
+  pointer.setTarget(cell);
+});
+```
+
+新节点在 delay 起点挂载，以便播放入场过程，已有节点的换父级仍在动作终点交接。SVG 平移和 HTML 控件均采用 SD 的数学坐标；旧屏幕坐标只在历史创作入口转换。后续绑定和内容迁移继续使用明确的组件所有权，不自动把所有旧方法加入新的默认 API。

@@ -208,7 +208,7 @@ export function extractSnapshot(
   return patches;
 }
 
-function configuration(sources: string): Webpack.Configuration {
+export function configuration(sources: string): Webpack.Configuration {
   const scriptRule = tsLoaderRule(true);
   return {
     mode: "development",
@@ -265,7 +265,7 @@ function configuration(sources: string): Webpack.Configuration {
   };
 }
 
-async function compile(config: Webpack.Configuration): Promise<void> {
+export async function compile(config: Webpack.Configuration): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const compiler = webpack(config);
     compiler.run((error, stats) => {

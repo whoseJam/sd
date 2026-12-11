@@ -8,3 +8,9 @@ export type {
   NodeId,
   NodeView,
 } from "./graph-view.js";
+
+export { ArrayPointer, ArrayBrace } from "./array-annotations.js";
+export { CoordinatePlane } from "./coordinate-plane.js";
+export { Focus } from "./focus.js";
+
+export * as pmake from "./pmake.js";

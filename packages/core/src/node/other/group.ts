@@ -16,6 +16,8 @@ export class Group extends SDSVGNode {
   constructor(args?: { targetNode?: Group; opacity?: number }) {
     super();
 
+    this.attributes = { ...this.attributes, opacity: args?.opacity ?? 1 };
+
     this.renderer = this.createSVGNode("g", {
       opacity: args?.opacity ?? 1,
     });

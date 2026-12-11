@@ -172,3 +172,13 @@ sd.SDColor          sd.SDHEXColor       sd.SDRGBColor
 sd.SDRGBAColor      sd.SDPacketColor    sd.SDLiteralColor
 sd.SDAllColor
 ```
+
+## Shared structural components
+
+Use `ArrayView({ values, startIndex, x, y })` for cells containing strings, numbers or unowned SDNode content. Use explicit `transferTo` for existing cells instead of adopting content owned by another container. `getCell(index)` retains identity and exposes `group`, `box`, `label` (the text slot) and `content`. `transferTo(index, target, destination?)` transfers the same cell and DOM to another array with the destination's cell size. Authoring data remains final during playback rollback.
+
+`new ArrayPointer(array, { label, side: "above" | "below" }).setTarget(indexOrCell)` follows an index or a stable cell. Indices can address virtual boundary slots; an identity target hides when its cell leaves that array. `new ArrayBrace(array, { label }).setRange(first, last)` follows an index range. Both participate in array layout, use the current animation scope and exit with their owning array. `remove()` releases their subscriptions.
+
+`CoordinatePlane({ x, y, width, height }).setViewBox(x, y, width, height)` uses mathematical coordinates. `plot(key, fn)` samples 128 finite segments and clips them to the view; `project(x, y)` converts data to scene coordinates. `new Focus().setTarget(nodeOrView)` records the target's authored geometry explicitly. These APIs use the shared Action timeline. Mathematical positive y translates upward for SVG and HTML controls. New nodes mount at the delay start for entry animation; reparenting existing nodes still commits at its endpoint.
+
+Prefer the modern APIs for new animations. The explicit `sd.pmake` namespace is a limited archived-authoring entry used by `pnpm legacy unified` for three verified historical samples, not the default creation API or a promise of full PMake compatibility.

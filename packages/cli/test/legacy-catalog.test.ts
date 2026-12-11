@@ -16,6 +16,7 @@ import {
   verifyArchive,
   verifySources,
 } from "../src/legacy-catalog.js";
+import { unifiedSamples } from "../src/unified-samples.js";
 
 const archiveRoot = path.resolve(
   import.meta.dirname,
@@ -37,6 +38,34 @@ afterEach(() => {
 
 describe("PMake preservation", () => {
   const catalog = readLegacyCatalog(archiveRoot);
+
+  it("records the complete original import closure for unified samples without importing an archived engine", () => {
+    const snapshot = getSnapshot(catalog, "v2");
+    const sources = temporaryDirectory();
+    execFileSync("tar", [
+      "-xf",
+      verifyArchive(archiveRoot, snapshot),
+      "-C",
+      sources,
+    ]);
+    for (const sample of unifiedSamples) {
+      const inputs = new Set([sample.source, ...sample.helpers]);
+      for (const source of inputs) {
+        expect(snapshot.files.some((file) => file.path === source)).toBe(true);
+        const text = fs.readFileSync(sourcePath(sources, source), "utf8");
+        for (const match of text.matchAll(/from\s+["']([^"']+)["']/g)) {
+          if (match[1] === "@/sd") continue;
+          expect(match[1].startsWith(".")).toBe(true);
+          const target = path.posix.normalize(
+            path.posix.join(path.posix.dirname(source), match[1]),
+          );
+          expect(
+            inputs.has(target.endsWith(".js") ? target : target + ".js"),
+          ).toBe(true);
+        }
+      }
+    }
+  });
 
   for (const snapshot of [
     ...catalog.snapshots,
