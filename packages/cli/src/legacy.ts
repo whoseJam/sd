@@ -21,6 +21,7 @@ import {
   readLegacyCatalog,
   topLevelDecks,
 } from "./legacy-catalog.js";
+import { migrateLibrary } from "./migration-library.js";
 import { buildUnifiedSamples } from "./unified-samples.js";
 import { copyVendorAssets } from "./utils.js";
 
@@ -90,6 +91,22 @@ function writeIndex(): void {
 async function main(): Promise<void> {
   const [command, snapshotId, ...flags] = process.argv.slice(2);
   const catalog = readLegacyCatalog(archiveRoot);
+  if (command === "migrate") {
+    if (
+      (snapshotId !== "inventory" && snapshotId !== "build") ||
+      flags.length > 1
+    )
+      throw new Error(
+        "Usage: pnpm legacy migrate inventory | build [v1|v2|transition|v3]",
+      );
+    await migrateLibrary(
+      archiveRoot,
+      path.join(path.dirname(outputRoot), "unified", "library"),
+      snapshotId,
+      flags[0],
+    );
+    return;
+  }
   if (command === "unified") {
     await buildUnifiedSamples(
       archiveRoot,

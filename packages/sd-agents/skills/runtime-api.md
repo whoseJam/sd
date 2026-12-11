@@ -175,7 +175,7 @@ sd.SDAllColor
 
 ## Shared structural components
 
-Use `ArrayView({ values, startIndex, x, y })` for cells containing strings, numbers or unowned SDNode content. Use explicit `transferTo` for existing cells instead of adopting content owned by another container. `getCell(index)` retains identity and exposes `group`, `box`, `label` (the text slot) and `content`. `transferTo(index, target, destination?)` transfers the same cell and DOM to another array with the destination's cell size. Authoring data remains final during playback rollback.
+Use `ArrayView({ values, startIndex, x, y })` for cells containing strings, numbers or unowned SDNode content. Use explicit `transferTo` for existing cells instead of adopting content owned by another container. `getCell(index)` retains identity and exposes `group`, `box`, `content`, and `label` (the current Text content, or undefined). `transferTo(index, target, destination?)` transfers the same cell and DOM to another array with the destination's cell size. Authoring data remains final during playback rollback.
 
 `new ArrayPointer(array, { label, side: "above" | "below" }).setTarget(indexOrCell)` follows an index or a stable cell. Indices can address virtual boundary slots; an identity target hides when its cell leaves that array. `new ArrayBrace(array, { label }).setRange(first, last)` follows an index range. Both participate in array layout, use the current animation scope and exit with their owning array. `remove()` releases their subscriptions.
 
@@ -209,3 +209,11 @@ line.endAnimate();
 Reactive effects retain their actual changed dependencies' timing across an outer batch, through cached computed values and dynamic dependency branches. If one effect combines dependencies modified with different intervals or easing, an untimed visual output throws a timing conflict. Split the steps or explicitly configure the output node's timing; never assume last-write timing. `peek` and `untracked` reads do not contribute timing dependencies.
 
 `node.atStart(node => node.setX(100))` is available for deliberate zero-duration setup inside an existing interval. Normal placement before `startAnimate` does not need it. Hidden ArrayPointer, ArrayBrace and Focus implement their entry lifecycle by explicitly placing their geometry before the root fades, as the original PMake components did; later visible target changes still interpolate. Rollback fades them out before restoring their hidden pose, and replay places them before fading again.
+
+### Cell identity and transferable content
+
+Cells retain their `id`, `group` and `box`. Text is an owned content node, like other shapes. `null` creates an empty cell; `content` is undefined in an empty cell. `label` aliases the current Text content and is undefined for empty cells or other content types. Do not retain `label` as a permanent slot across content replacement.
+
+Use `swapContents(first, second)` or `source.transferContentTo(index, target, destination)` to move only the content between fixed cells. Use `takeContent` and `adoptContent` for explicit release/adoption. Content identity and DOM survive movement, rollback and replay; authoring data retains its final state. Normal `setValue` replaces content, fades the old node out and places the new one before fading it in. Current content transfers require translation-only ancestor groups and reject unsupported transforms before mutating ownership.
+
+`LabelView` uses the shared AsideLayout's twelve mathematical-coordinate positions, and supports explicit math labels. Historical `sd.pmake` scripts keep their original `value()` content-handle semantics. Their Pointer t/b names describe pointing direction (located below/above), whereas the new ArrayPointer API uses explicit `side: "above" | "below"`.

@@ -28,7 +28,7 @@ ArrayView、GraphView、TreeView 的第一批原型已实现并在真实浏览�
 - [ ] 验证动画中间态、前进、回退、重复播放、交互插入及组件销毁。
 - [ ] 用同样的创作任务验证 AI 的首次成功率与修复成本，更新 agent 插件和范例。
 
-当前已实现显式 reactive / signal / computed / effect / batch / untracked 和统一 animate 作用域，图节点移动同步标签及线段端点。Grid、Pointer、Label、Focus、任意非线性 tween 约束和完整交互生命周期仍待后续批次。验证情况见 [首批验收记录](fusion-verification.md)。
+当前已实现显式 reactive / signal / computed / effect / batch / untracked 和统一 animate 作用域，图节点移动同步标签及线段端点。Grid、完整历史 Pointer / Label / Focus 方法映射、任意非线性 tween 约束和完整交互生命周期仍待后续批次。验证情况见 [首批验收记录](fusion-verification.md)。
 
 ## 4. 历史课件迁移
 
@@ -58,3 +58,14 @@ ArrayView、GraphView、TreeView 的第一批原型已实现并在真实浏览�
 ## 显式动画语义的系统修正
 
 沿用用户确认的赋值模型：startAnimate/endAnimate 外的赋值瞬时生效，区间内才插值，内部联动继承来源时序。已修正子动画时间参数泄漏、普通监听器时序丢失，以及 batch 后 effect 丢失来源时序的问题。用户确认混合依赖时序冲突应报错，要求拆分或显式配置结果时间。KMP 全部 34 步增加中间态、回退和重播检查；详细证据见 [统一创作验证](unified-authoring-validation.md)。这一步验证共同内核的时间语义，没有把整库课件迁移状态改为完成。
+
+## 批量迁移与内容所有权
+
+- [x] 为四份快照及补充恢复脚本建立 AST API / 导入闭包清单，区分 main 候选、模块和待识别脚本。
+- [x] 新增统一运行时批量编译与逐入口进度目录，编译和播放证据分别记录；引擎或输入闭包变化使播放证据失效。
+- [x] 用户确认文字同样是可转移内容：保留 cell / box 身份，调整 label 固定槽位约定，支持内容释放、移动、替换、回退和重播。
+- [x] 批量检查第一组数组、字符串、括号、枚举、交互交换和队列入口；自动检查与视觉验收分开。
+- [ ] 扩展图树、网格、历史 rule 布局与逐节点 effect / freeze 的明确映射。
+- [ ] 完成剩余 main 候选以及未自动识别脚本的接入、完整课件正文接入与视觉验收。
+
+当前批次的准确数量、来源、证据和后续阻塞见 [历史迁移批次](historical-migration-batch.md)。批量自动播放结果不能代替逐课件教学过程验收。

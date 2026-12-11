@@ -21,7 +21,8 @@ export class ArrowHead {
       .setD(
         `M ${x} ${y} L ${baseX - directionY * 4} ${baseY + directionX * 4} L ${baseX + directionY * 4} ${baseY - directionX * 4} Z`,
       )
-      .setOpacity(this.line.getOpacity());
+      .setOpacity(this.line.getOpacity())
+      .setFill(this.line.getStroke());
   };
   constructor(readonly line: Line) {
     const parent = line.getParent();
@@ -30,7 +31,7 @@ export class ArrowHead {
       fill: line.getStroke(),
       strokeWidth: 0,
     });
-    for (const key of ["x1", "x2", "y1", "y2", "opacity"])
+    for (const key of ["x1", "x2", "y1", "y2", "opacity", "stroke"])
       line.onAttributeChanged(key, this.update);
     this.update();
   }
@@ -40,7 +41,7 @@ export class ArrowHead {
     return this;
   }
   dispose(): void {
-    for (const key of ["x1", "x2", "y1", "y2", "opacity"])
+    for (const key of ["x1", "x2", "y1", "y2", "opacity", "stroke"])
       this.line.offAttributeChanged(key, this.update);
   }
   remove(): void {

@@ -21,7 +21,9 @@ import { inspectDecks } from "./legacy-decks.js";
 import { cssRule, tsLoaderRule } from "./webpack-base.js";
 
 const require = createRequire(import.meta.url);
-const webpack = require("webpack") as typeof Webpack;
+const webpack = require("webpack") as (
+  configuration: Webpack.Configuration,
+) => Webpack.Compiler;
 
 export interface LegacyBuildResult {
   source: string;
@@ -30,7 +32,7 @@ export interface LegacyBuildResult {
   error?: string;
 }
 
-export function extractSnapshot(
+export function extractOriginalSnapshot(
   archiveRoot: string,
   snapshot: LegacySnapshot,
   sources: string,
@@ -65,6 +67,27 @@ export function extractSnapshot(
       );
     }
   }
+  fs.writeFileSync(
+    path.join(sources, "legacy-tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: { allowJs: true, target: "ES2020", module: "ESNext" },
+    }),
+  );
+  return patches;
+}
+
+export function extractSnapshot(
+  archiveRoot: string,
+  snapshot: LegacySnapshot,
+  sources: string,
+  supplements: LegacyCatalog["supplements"] = [],
+): string[] {
+  const patches = extractOriginalSnapshot(
+    archiveRoot,
+    snapshot,
+    sources,
+    supplements,
+  );
   for (const file of snapshot.files) {
     if (
       !/^(SD|Reveal|MyReveal|build)\//.test(file.path) ||
@@ -199,12 +222,6 @@ export function extractSnapshot(
     fs.writeFileSync(source, original.replaceAll(repair.before, repair.after));
     patches.push(`${repair.source}: ${repair.before} -> ${repair.after}`);
   }
-  fs.writeFileSync(
-    path.join(sources, "legacy-tsconfig.json"),
-    JSON.stringify({
-      compilerOptions: { allowJs: true, target: "ES2020", module: "ESNext" },
-    }),
-  );
   return patches;
 }
 

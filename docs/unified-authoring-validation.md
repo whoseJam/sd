@@ -25,7 +25,7 @@ pnpm open unified
 
 ## 组件与接入层的边界
 
-`ArrayView` 拥有单元顺序、起始下标、内容和布局。单元支持文字、数字和未被其他容器持有的 SDNode；已有数组单元通过 transferTo 转移，`content` 返回实际图元，`label` 保留文字槽位。`transferTo` 迁移原有单元和 DOM，保留身份并采用目标数组的单元尺寸，反向播放恢复原父级及同级位置。数据与索引继续保持已确认的编排态，回退只恢复画面。
+`ArrayView` 拥有单元顺序、起始下标、内容和布局。单元支持文字、数字和未被其他容器持有的 SDNode；已有数组单元通过 transferTo 转移，`content` 返回实际图元，`label` 指向当前 Text 内容，空单元或非 Text 内容时为 undefined（已按后续所有权决策调整）。`transferTo` 迁移原有单元和 DOM，保留身份并采用目标数组的单元尺寸，反向播放恢复原父级及同级位置。数据与索引继续保持已确认的编排态，回退只恢复画面。
 
 `ArrayPointer` 的数字目标绑定位置，单元对象目标绑定身份；数字可以指向边界外的虚拟槽位，方便算法扫描。身份对应的单元离开该数组后，指针隐藏，可再次显式指定目标。`ArrayBrace` 跟随指定索引范围。两者沿用数组的布局事件和当前动画作用域，作为数组子组一同退出；显式移除时释放订阅。
 
@@ -66,3 +66,7 @@ Reveal 检查四页逐一加载，队列在 iframe 内点击三次入队，检�
 真实 Chrome 对完整 KMP 34 个步骤逐步采样 0 / 1 / 75 / 150 / 225 / 299 / 300ms，核查非指针辅助线的端点指令为零时长、绘制期间端点固定、箭头与指针端点不脱离。每一步都进行反向播放和重播，并比较重播终态。修复前记录 20 条指令或中间态违规，修复后为 0，未出现脚本异常。记录在 `dist/unified/kmp-boundaries-before.json` 与 `kmp-boundaries-after.json`，第 18 步中点对照在 `dist/snapshots/unified/kmp-boundaries-before-frame-18.png` 与 `kmp-boundaries-after-frame-18.png`。这 20 条是同类缺陷的多项检查结果，不代表 20 个独立根因。
 
 补充 Chrome 当前 UMD 验证：带 100ms 动画的属性监听器修改响应式数据，effect 在外层 batch 结束后仍以 100ms 插值，中点及回退、重播正确；100ms 与 300ms 的混合来源会显式报冲突。结果在 `dist/unified/reactive-boundaries.json`。核心与组件测试同时覆盖时序不泄漏、显式输出覆盖、动态 computed 分支、缓存读取、peek / untracked、subscribe、普通 dash 属性绘制、原始 Line 箭头联动和反复使用历史画线入口。无需修改历史算法脚本或给每处位置赋值补 atStart。
+
+## 后续批量接入
+
+统一入口已进一步扩展为逐脚本迁移目录，并将文字纳入可转移内容模型。初批三份样例的来源与专项检查保留；更大范围的编译、自动播放、交互抽查与未验收项见 [历史迁移批次](historical-migration-batch.md)。后续截图审查还修正了历史 Pointer 的 t/b 指向映射；这不改变新 ArrayPointer 明确的 above/below 侧别。

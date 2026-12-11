@@ -14,6 +14,7 @@ import {
   ArrayBrace,
   CoordinatePlane,
   Focus,
+  LabelView,
   pmake,
 } from "../src/index.js";
 
@@ -436,6 +437,323 @@ describe("shared structural authoring", () => {
     content.startAnimate({ delay: 15, duration: 90, easing: (time) => time });
     new ArrayView({ values: [content] });
     expect([content.delay(), content.duration()]).toEqual([15, 90]);
+  });
+
+  it("preserves historical array content handles, empty cells and integer reads", () => {
+    const empty = new pmake.Array(Root.group);
+    expect(empty.firstElement()).toBeUndefined();
+    expect(empty.lastElement()).toBeUndefined();
+    const array = new pmake.Array(Root.group).start(-1).resize(3);
+    expect(array.length()).toBe(3);
+    expect(array.value(-1)).toBeUndefined();
+    expect(array.text(-1)).toBe("");
+    expect(array.intValue(-1)).toBe(0);
+    array.value(-1, 3).value(0, -1.2);
+    const content = array.value(-1) as pmake.Text;
+    expect(content).toBeInstanceOf(pmake.Text);
+    expect(content.text()).toBe("3");
+    expect(array.intValue(0)).toBe(-2);
+    array.value(0, Infinity);
+    expect(array.intValue(0)).toBe(Infinity);
+    content.text("9");
+    expect(array.intValue(-1)).toBe(9);
+    expect(array.view.getValues()[0]).toBe("9");
+    const cell = array.element(-1);
+    array.insert(-1, "new");
+    expect(cell.value()).toBe(content);
+    cell.text(12);
+    expect(array.intValue(0)).toBe(12);
+    array.value(0, null);
+    expect(array.value(0)).toBeUndefined();
+    expect(array.intValue(0)).toBe(0);
+    expect(() => array.intValue(-1)).toThrow("Cannot read integer");
+  });
+
+  it("resizes and iterates historical arrays with nonzero indices and real empty cells", () => {
+    const array = new pmake.Array(Root.group).start(1).resize(3);
+    array.forEachElement((cell, index) => cell.value(index * 2));
+    expect([
+      array.firstElement().intValue(),
+      array.lastElement().intValue(),
+    ]).toEqual([2, 6]);
+    stage();
+    array.startAnimate({ duration: 100 }).resize(1).endAnimate();
+    const list = Animate.currentActionList;
+    expect(array.length()).toBe(1);
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    const removed = [...list.actionsMap.values()]
+      .flatMap((keys) => keys.opacity ?? [])
+      .filter((action) => action.target === 0);
+    expect(removed.length).toBeGreaterThanOrEqual(2);
+    list.forceToFinish();
+    list.rollback().forceToFinish();
+    list.replay().forceToFinish();
+    expect(array.length()).toBe(1);
+    expect(() => array.resize(-1)).toThrow("non-negative");
+  });
+
+  it("animates shared cell sizes while preserving the historical screen top", () => {
+    const array = new pmake.Array(Root.group).pushArray([1, 2]).x(100).y(20);
+    const cell = array.view.getCell(0);
+    stage();
+    array
+      .startAnimate({ duration: 100, easing: (time) => time })
+      .width(200)
+      .height(60)
+      .endAnimate();
+    expect([array.width(), array.height(), array.y()]).toEqual([200, 60, 20]);
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    expect(attribute(cell.box, "width")).toBe(70);
+    expect(attribute(cell.box, "height")).toBe(50);
+    expect(attribute(cell.box, "y")).toBe(20);
+    list.forceToFinish();
+    list.rollback().forceToFinish();
+    list.replay().forceToFinish();
+    expect(attribute(cell.box, "width")).toBe(100);
+  });
+
+  it("uses the array parent for numeric focus and keeps top and bottom braces distinct", () => {
+    const array = new pmake.Array(Root.group).start(1).pushArray([1, 2, 3]);
+    const focus = pmake.Focus(array);
+    focus.focus(2, 3);
+    expect(focus.node.getParent()).toBe(array.node);
+    expect(focus.focusView.box.getLocalBox()).toEqual({
+      x: 34,
+      y: -46,
+      width: 92,
+      height: 52,
+    });
+    const above = pmake.Brace(array, "t").brace(1, 2);
+    const below = pmake.Brace(array, "b").brace(1, 2);
+    expect(above.braceView.path.getLocalBox().y).toBeGreaterThan(0);
+    expect(below.braceView.path.getLocalBox().y).toBeLessThan(-40);
+  });
+
+  it("moves text content between fixed cells with intermediate motion and reversible ownership", () => {
+    const array = new ArrayView({
+      values: [1, 2],
+      x: 100,
+      y: 40,
+      cellWidth: 40,
+      gap: 0,
+    });
+    const first = array.getCell(0),
+      second = array.getCell(1);
+    const text = first.label!;
+    const other = second.label!;
+    stage();
+    animate({ duration: 100, easing: (time) => time }, () =>
+      array.swapContents(0, 1),
+    );
+    const list = Animate.currentActionList;
+    expect(array.getCell(0)).toBe(first);
+    expect(array.getCell(1)).toBe(second);
+    expect(first.label).toBe(other);
+    expect(second.label).toBe(text);
+    expect(array.getValues()).toEqual([2, 1]);
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    expect(text.getRootRenderNode().element().parentElement).toBe(
+      Root.group.getRootRenderNode().element(),
+    );
+    expect(
+      text.getRootRenderNode().element().getAttribute("transform"),
+    ).toContain("135");
+    expect(
+      first.group.getRootRenderNode().element().getAttribute("transform"),
+    ).toContain("100");
+    expect(
+      second.group.getRootRenderNode().element().getAttribute("transform"),
+    ).toContain("140");
+    list.forceToFinish();
+    expect(text.getRootRenderNode().element().parentElement).toBe(
+      second.group.getRootRenderNode().element(),
+    );
+    const reverse = list.rollback();
+    reverse.firstTick();
+    reverse.tick(2000);
+    reverse.tick(2050);
+    expect(
+      text.getRootRenderNode().element().getAttribute("transform"),
+    ).toContain("135");
+    reverse.forceToFinish();
+    expect(text.getRootRenderNode().element().parentElement).toBe(
+      first.group.getRootRenderNode().element(),
+    );
+    expect(array.getValues()).toEqual([2, 1]);
+    list.replay().forceToFinish();
+    expect(text.getRootRenderNode().element().parentElement).toBe(
+      second.group.getRootRenderNode().element(),
+    );
+  });
+
+  it("transfers content across arrays of different sizes and replaces content without moving cell frames", () => {
+    const source = new ArrayView({ values: [7], cellWidth: 40, gap: 0 });
+    const target = new ArrayView({
+      values: [9],
+      x: 200,
+      y: 80,
+      cellWidth: 80,
+      cellHeight: 60,
+    });
+    const content = source.getCell(0).content!;
+    const old = target.getCell(0).content!;
+    const sourceCell = source.getCell(0),
+      targetCell = target.getCell(0);
+    stage();
+    animate({ duration: 100, easing: (time) => time }, () =>
+      source.transferContentTo(0, target, 0),
+    );
+    const list = Animate.currentActionList;
+    expect(sourceCell.content).toBeUndefined();
+    expect(targetCell.content).toBe(content);
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    expect(
+      content.getRootRenderNode().element().getAttribute("transform"),
+    ).toContain("125");
+    expect(attribute(old, "opacity")).toBeCloseTo(0.5);
+    list.forceToFinish();
+    list.rollback().forceToFinish();
+    list.replay().forceToFinish();
+    expect(targetCell.content).toBe(content);
+    expect([source.getValues(), target.getValues()]).toEqual([[null], [7]]);
+    expect(source.getCell(0)).toBe(sourceCell);
+    expect(target.getCell(0)).toBe(targetCell);
+  });
+
+  it("keeps content handles alive across historical drop and valueFromExist", () => {
+    const array = new pmake.Array(Root.group).pushArray([1, 2]);
+    const first = array.value(0)!;
+    const second = array.value(1)!;
+    stage();
+    const left = array.element(0).drop();
+    const right = array.element(1).drop();
+    array
+      .element(0)
+      .startAnimate({ duration: 100 })
+      .valueFromExist(right)
+      .endAnimate();
+    array
+      .element(1)
+      .startAnimate({ duration: 100 })
+      .valueFromExist(left)
+      .endAnimate();
+    expect(array.value(0)).toBe(second);
+    expect(array.value(1)).toBe(first);
+    expect([array.intValue(0), array.intValue(1)]).toEqual([2, 1]);
+    Animate.forceToFinish();
+    (array.value(0) as pmake.Text).text(5);
+    expect(array.intValue(0)).toBe(5);
+    expect(array.view.getValues()).toEqual(["5", 1]);
+  });
+
+  it("replaces scalar content identity and rejects invalid transfers before mutation", () => {
+    const array = new ArrayView({ values: [1] });
+    const previous = array.getCell(0).label!;
+    array.setValue(0, 2);
+    expect(array.getCell(0).label).not.toBe(previous);
+    array.getCell(0).label!.setText("3");
+    expect(array.getValues()).toEqual(["3"]);
+    const target = new ArrayView({ values: [4] });
+    array.group.setScale(2);
+    const content = array.getCell(0).content;
+    expect(() => array.transferContentTo(0, target, 0)).toThrow(
+      "translation-only",
+    );
+    expect(array.getCell(0).content).toBe(content);
+    expect(target.getValues()).toEqual([4]);
+    expect(() => array.transferContentTo(0, target, 1)).toThrow("out of range");
+  });
+
+  it.each([
+    ["tl", 100, 100],
+    ["tc", 130, 100],
+    ["tr", 160, 100],
+    ["lt", 70, 70],
+    ["lc", 70, 60],
+    ["lb", 70, 50],
+    ["bl", 100, 20],
+    ["bc", 130, 20],
+    ["br", 160, 20],
+    ["rt", 190, 70],
+    ["rc", 190, 60],
+    ["rb", 190, 50],
+  ] as const)(
+    "places %s labels in mathematical coordinates",
+    (location, x, y) => {
+      const label = new LabelView({
+        targetNode: Root.group,
+        getBounds: () => ({ x: 100, y: 50, width: 80, height: 40 }),
+        text: "ab",
+        location,
+      });
+      expect(label.node.getLocalBox()).toMatchObject({ x, y });
+    },
+  );
+
+  it("guards historical cell clicks when browsing old frames", () => {
+    const array = new pmake.Array(Root.group).push(1);
+    const clicked = vi.fn();
+    const cell = array.element(0).onClick(clicked);
+    stage();
+    cell.cell
+      .content!.getRootRenderNode()
+      .element()
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(clicked).toHaveBeenCalledTimes(1);
+    Window.MAXIMUM_FRAME = 2;
+    cell.node
+      .getRootRenderNode()
+      .element()
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(clicked).toHaveBeenCalledTimes(1);
+    Window.CURRENT_FRAME = 2;
+    cell.node
+      .getRootRenderNode()
+      .element()
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(clicked).toHaveBeenCalledTimes(2);
+    array.element(0).onClick(null);
+    cell.node
+      .getRootRenderNode()
+      .element()
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(clicked).toHaveBeenCalledTimes(2);
+    const replacement = vi.fn();
+    cell.onClick(replacement);
+    cell.node
+      .getRootRenderNode()
+      .element()
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(replacement).toHaveBeenCalledTimes(1);
+    expect(clicked).toHaveBeenCalledTimes(2);
+  });
+
+  it("maps historical pointer directions to their pointing direction rather than their side", () => {
+    const array = new pmake.Array(Root.group).push(1);
+    const down = pmake.Pointer(array, "", "b").moveTo(0);
+    const up = pmake.Pointer(array, "", "t").moveTo(0);
+    expect(down.pointer.line.getTargetPoint()[1]).toBe(3);
+    expect(up.pointer.line.getTargetPoint()[1]).toBe(-43);
+    const focus = pmake.Focus(array).focus(0);
+    stage();
+    focus
+      .startAnimate({ duration: 100, easing: (time) => time })
+      .focus(null)
+      .endAnimate();
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    expect(attribute(focus.node, "opacity")).toBeCloseTo(0.5);
   });
 
   it("routes the historical array facade into the same component and translates screen coordinates once", () => {

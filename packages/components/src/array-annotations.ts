@@ -1,4 +1,11 @@
-import { Group, Line, Path, Text, color } from "@whosejam/sd-core";
+import {
+  Group,
+  Line,
+  Math as MathText,
+  Path,
+  Text,
+  color,
+} from "@whosejam/sd-core";
 
 import type { ArrayCell } from "./array-view.js";
 import type { ArrayView } from "./array-view.js";
@@ -21,6 +28,8 @@ export class ArrayPointer {
       side?: "above" | "below";
       gap?: number;
       length?: number;
+      labelGap?: number;
+      fontSize?: number;
     } = {},
   ) {
     this.group = new Group({ targetNode: array.group, opacity: 0 });
@@ -37,7 +46,7 @@ export class ArrayPointer {
     this.label = new Text({
       targetNode: this.group,
       text: options.label ?? "",
-      fontSize: 18,
+      fontSize: options.fontSize ?? 18,
     });
     this.dispose = array.onLayout(() => this.update());
   }
@@ -45,6 +54,18 @@ export class ArrayPointer {
     if (typeof target === "number" && !Number.isInteger(target))
       throw new RangeError("Pointer index must be an integer");
     this.target = target;
+    this.update();
+    return this;
+  }
+  setLength(length: number): this {
+    if (!Number.isFinite(length) || length < 0)
+      throw new RangeError("Pointer length must be finite and non-negative");
+    this.options.length = length;
+    this.update();
+    return this;
+  }
+  setLabel(text: string): this {
+    this.label.setText(text);
     this.update();
     return this;
   }
@@ -67,7 +88,12 @@ export class ArrayPointer {
     const center = box.x + box.width / 2;
     placeAndShow(this.group, [this.line, this.arrow.path, this.label], () => {
       this.line.setSourcePoint(center, tail).setTargetPoint(center, tip);
-      this.label.setCenter(center, tail + sign * 12);
+      this.label.setCenter(
+        center,
+        tail +
+          sign *
+            ((this.options.labelGap ?? 3) + this.label.getLocalHeight() / 2),
+      );
     });
   }
   remove(): void {
@@ -80,7 +106,10 @@ export class ArrayPointer {
 export class ArrayBrace {
   readonly group: Group;
   readonly path: Path;
-  readonly label: Text;
+  private labelNode: Text | MathText;
+  get label(): Text | MathText {
+    return this.labelNode;
+  }
   private range: [number, number] | null = null;
   private dispose: () => void;
 
@@ -90,6 +119,8 @@ export class ArrayBrace {
       side?: "above" | "below";
       gap?: number;
       label?: string;
+      fontSize?: number;
+      labelGap?: number;
     } = {},
   ) {
     this.group = new Group({ targetNode: array.group, opacity: 0 });
@@ -102,12 +133,23 @@ export class ArrayBrace {
       stroke: color().steelBlue,
       strokeWidth: 2,
     });
-    this.label = new Text({
+    this.labelNode = new Text({
       targetNode: this.group,
       text: options.label ?? "",
-      fontSize: 18,
+      fontSize: options.fontSize ?? 18,
     });
     this.dispose = array.onLayout(() => this.update());
+  }
+  setGap(gap: number): this {
+    if (!Number.isFinite(gap)) throw new RangeError("Brace gap must be finite");
+    this.options.gap = gap;
+    this.update();
+    return this;
+  }
+  setSide(side: "above" | "below"): this {
+    this.options.side = side;
+    this.update();
+    return this;
   }
   setRange(first: number, last: number): this {
     if (!Number.isInteger(first) || !Number.isInteger(last) || first > last)
@@ -116,8 +158,28 @@ export class ArrayBrace {
     this.update();
     return this;
   }
-  setLabel(text: string): this {
-    this.label.setText(text);
+  setLabel(text: string, options: { math?: boolean } = {}): this {
+    const math = options.math ?? false;
+    if (this.label instanceof MathText === math) this.label.setText(text);
+    else {
+      const visible = this.group.getOpacity() !== 0 && this.range !== null;
+      this.label.exit();
+      this.labelNode = math
+        ? new MathText({
+            targetNode: this.group,
+            text,
+            fontSize: this.options.fontSize ?? 18,
+            opacity: visible ? 0 : 1,
+          })
+        : new Text({
+            targetNode: this.group,
+            text,
+            fontSize: this.options.fontSize ?? 18,
+            opacity: visible ? 0 : 1,
+          });
+      this.label.atStart(() => this.update());
+      if (visible) this.label.setOpacity(1);
+    }
     this.update();
     return this;
   }
@@ -134,7 +196,13 @@ export class ArrayBrace {
       this.path.setD(
         `M ${first.x} ${edge} L ${first.x} ${edge + height} L ${middle - 5} ${edge + height} L ${middle} ${edge + height * 1.5} L ${middle + 5} ${edge + height} L ${last.x + last.width} ${edge + height} L ${last.x + last.width} ${edge}`,
       );
-      this.label.setCenter(middle, edge + height + sign * 18);
+      this.label.setCenter(
+        middle,
+        edge +
+          height * 1.5 +
+          sign *
+            ((this.options.labelGap ?? 5) + this.label.getLocalHeight() / 2),
+      );
     });
   }
   remove(): void {

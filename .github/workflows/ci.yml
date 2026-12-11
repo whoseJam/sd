@@ -48,3 +48,6 @@ jobs:
 
       - run: pnpm exec gulp sd -o dist && pnpm legacy unified
         name: unified runtime archived-source samples
+
+      - run: pnpm legacy migrate inventory
+        name: historical migration inventory and source integrity

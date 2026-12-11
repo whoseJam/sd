@@ -1,6 +1,6 @@
 # 结构组件与显式响应式
 
-融合后的新创作路径使用当前 SD 的图元和动作时间线。`ArrayView`、`GraphView`、`TreeView` 来自 `@whosejam/sd-components`，也由 `@whosejam/sd` 统一导出。归档运行时保留为历史对照；显式 `pmake` 创作入口已用三份未改算法的旧样例验证同一套组件和当前时间线，范围与证据见 [统一创作验证](unified-authoring-validation.md)。
+融合后的新创作路径使用当前 SD 的图元和动作时间线。`ArrayView`、`GraphView`、`TreeView` 来自 `@whosejam/sd-components`，也由 `@whosejam/sd` 统一导出。归档运行时保留为历史对照；显式 `pmake` 创作入口已从三份样例扩展到批量接入；逐入口状态和边界见 [历史迁移批次](historical-migration-batch.md)，深度样例见 [统一创作验证](unified-authoring-validation.md)。
 
 ## 已确认的状态语义
 
@@ -43,7 +43,7 @@ sd.animate({ duration: 500 }, () => {
 });
 ```
 
-`swap` 交换稳定的单元对象及其位置，`setValue` 修改现有单元的数值，两者语义不同。`insert` / `erase` 管理结构并重新布局；`getCell(index)` 返回稳定的 id、group、box 和 label，可继续用原始图元定制样式。`getValues()` 返回编排数据副本。
+`swap` 交换稳定的单元对象及其位置，`setValue` 修改现有单元的数值，两者语义不同。`insert` / `erase` 管理结构并重新布局；`getCell(index)` 返回稳定的 id、group 和 box，可继续用原始图元定制样式；内容图元可以替换或转移，label 只在当前内容是 Text 时存在。`getValues()` 返回编排数据副本。
 
 ## 图与树
 
@@ -69,7 +69,7 @@ GraphView 管理节点、标签和连线，支持 moveNode、addNode、addEdge�
 
 ## 通用组件的下一批能力
 
-数组支持 `startIndex`、`setStartIndex`、`setPosition`、任意 SDNode 内容，以及 `source.transferTo(index, target, destination)`；目标下标默认为目标尾部。转移保留原单元身份和 DOM，并采用目标数组的尺寸。`getCell(index).content` 返回实际内容图元，`label` 是保留的文字槽位。`ArrayPointer` 可绑定索引或稳定单元，`ArrayBrace` 绑定范围并随布局变化。`CoordinatePlane` 提供笛卡尔函数采样与投影，`Focus` 显式记录目标几何的聚焦变化。
+数组支持 `startIndex`、`setStartIndex`、`setPosition`、任意 SDNode 内容，以及 `source.transferTo(index, target, destination)`；目标下标默认为目标尾部。转移保留原单元身份和 DOM，并采用目标数组的尺寸。`getCell(index).content` 返回当前实际内容图元，空单元为 undefined；`label` 是当前 Text 内容的访问入口，非 Text 内容或空单元为 undefined，不再是固定文字槽位。`ArrayPointer` 可绑定索引或稳定单元，`ArrayBrace` 绑定范围并随布局变化。`CoordinatePlane` 提供笛卡尔函数采样与投影，`Focus` 显式记录目标几何的聚焦变化。
 
 ```ts
 const source = new sd.ArrayView({
@@ -115,3 +115,21 @@ line.endAnimate();
 这里端点不动，只有 dash 插值。历史 `pointStoT` 等便捷方法仍可用于原文接入，但它们只能组合属性赋值并恢复进入前的时间状态；不允许把内部子动画遗留成节点持续的动画状态。子动画及内部初始化还要恢复 easing 和“原来有无局部覆盖”，而不只是恢复一个时长数字。
 
 同一批次的响应式冲突由实际读取的依赖决定，computed 切换分支时不沿用旧分支的时序；peek / untracked 不贡献依赖。冲突在未明确配置时序的视觉输出处报错，算法数据仍按编排态保留。显式为结果配置 `output.startAnimate({ duration: 200 })` 可以消除歧义；这不意味着系统自动选取某个输入的时长。依赖调度、computed 缓存和 effect 清理由既有 signals 引擎负责，SD 只记录来源时序。
+
+## 单元与内容分别拥有身份
+
+用户确认把文字与其他图元统一作为可转移内容。`swap` / `transferTo` 移动整个单元；`swapContents` / `transferContentTo(index, target, destination)` 只移动内容，保留单元框及 cell 身份。`takeContent(index)` 将内容释放到根组并保留画面位置，`adoptContent(index, node)` 以当前时序把已释放或未被单元持有的图元移动到目标单元；目标已有内容按 exit 淡出。普通 setValue 替换内容，创建新内容时先就位再淡入。`null` 表示真正的空单元。
+
+```ts
+const array = new sd.ArrayView({ values: [1, 2] });
+const firstCell = array.getCell(0);
+const firstContent = firstCell.content;
+sd.animate({ duration: 500 }, () => array.swapContents(0, 1));
+// firstCell stays at index 0; firstContent becomes the content of index 1.
+```
+
+文字直接修改时更新所属数组的编排值，转移后解除原所有者的监听并绑定新所有者。回退和重播恢复同一内容 DOM、位置与父级，不回滚已经确认的数据编排态。当前内容移动支持父组的平移，缩放或旋转祖先会明确报错且不先改动所有权；不宣称已经支持跨任意仿射坐标系的转移。
+
+历史入口保留 `array.value(i)` 返回内容对象的语义，`text(i)` 读取文字，`intValue(i)` 读取向下取整的数值；空单元的 intValue 为 0。`element(i).drop()` 与 `valueFromExist` 调用上述同一套内容所有权和动作时间线。点击绑定到单元组，文字不再阻断点击；重复获取单元包装对象仍共享同一点击绑定，onClick(null) 解除绑定，回看旧帧时拒绝修改。
+
+`LabelView` 复用 AsideLayout 的 12 种位置，统一使用数学坐标，支持文字或显式 Math 内容。历史 Label 把 `$...$` 映射成 Math；历史 Pointer 的 t / b 表示指向上 / 下，分别位于数组下 / 上，不能直接当作所在的上下侧。
