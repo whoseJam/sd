@@ -136,12 +136,12 @@ export class ArrayView {
   erase(index: number): this {
     const entry = this.entry(index);
     this.entries.splice(index, 1);
-    entry.group.remove();
+    entry.group.exit();
     this.relayout();
     return this;
   }
 
   remove(): void {
-    this.group.remove();
+    this.group.exit();
   }
 }

@@ -23,6 +23,121 @@ beforeEach(() => {
 });
 
 describe("structural views", () => {
+  it("fades an erased cell through intermediate opacity before detaching it", () => {
+    const array = new ArrayView({ values: [1, 2] });
+    const cell = array.getCell(0).group.getRootRenderNode().element();
+    Animate.forceToFinish();
+    Animate.startNewFrame();
+    Animate.currentTimestamp = 1000;
+    animate({ delay: 20, duration: 100, easing: (time) => time }, () =>
+      array.erase(0),
+    );
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1020);
+    list.tick(1070);
+    expect(cell.parentElement).not.toBeNull();
+    expect(Number(cell.getAttribute("opacity") ?? 1)).toBeCloseTo(0.5);
+    list.tick(1120);
+    expect(cell.parentElement).toBeNull();
+  });
+
+  it("fades a removed graph node, its label and its incident edge together", () => {
+    const graph = new GraphView({
+      nodes: [{ id: 1 }, { id: 2 }, { id: 3 }],
+      edges: [
+        { source: 1, target: 2 },
+        { source: 2, target: 3 },
+      ],
+    });
+    const node = graph.getNode(2);
+    const elements = [
+      node.body,
+      node.label,
+      graph.getEdge(1, 2),
+      graph.getEdge(2, 3),
+    ].map((item) => item.getRootRenderNode().element());
+    Animate.forceToFinish();
+    Animate.startNewFrame();
+    Animate.currentTimestamp = 1000;
+    animate({ duration: 100, easing: (time) => time }, () =>
+      graph.removeNode(2),
+    );
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    for (const element of elements) {
+      expect(element.parentElement).not.toBeNull();
+      expect(Number(element.getAttribute("opacity") ?? 1)).toBeCloseTo(0.5);
+    }
+    list.tick(1100);
+    for (const element of elements) expect(element.parentElement).toBeNull();
+  });
+
+  it("fades an individually removed edge and a removed tree leaf", () => {
+    const graph = new GraphView({
+      nodes: [{ id: 1 }, { id: 2 }],
+      edges: [{ source: 1, target: 2 }],
+    });
+    const tree = new TreeView({
+      root: 1,
+      nodes: [{ id: 1 }, { id: 2 }],
+      edges: [{ source: 1, target: 2 }],
+    });
+    const elements = [
+      graph.getEdge(1, 2),
+      tree.getEdge(1, 2),
+      tree.getNode(2).body,
+      tree.getNode(2).label,
+    ].map((node) => node.getRootRenderNode().element());
+    Animate.forceToFinish();
+    Animate.startNewFrame();
+    Animate.currentTimestamp = 1000;
+    animate({ duration: 100, easing: (time) => time }, () => {
+      graph.removeEdge(1, 2);
+      tree.removeLeaf(2);
+    });
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    for (const element of elements) {
+      expect(element.parentElement).not.toBeNull();
+      expect(Number(element.getAttribute("opacity") ?? 1)).toBeCloseTo(0.5);
+    }
+    list.tick(1100);
+    for (const element of elements) expect(element.parentElement).toBeNull();
+  });
+
+  it.each(["array", "graph", "tree"] as const)(
+    "fades the entire %s view through its root exit hook",
+    (kind) => {
+      const view =
+        kind === "array"
+          ? new ArrayView({ values: [1, 2] })
+          : kind === "graph"
+            ? new GraphView({ nodes: [{ id: 1 }] })
+            : new TreeView({ root: 1, nodes: [{ id: 1 }] });
+      const element = view.group.getRootRenderNode().element();
+      const callback = vi.fn((group: Group) => group.setOpacity(0));
+      view.group.onExit(callback);
+      Animate.forceToFinish();
+      Animate.startNewFrame();
+      Animate.currentTimestamp = 1000;
+      animate({ duration: 100, easing: (time) => time }, () => view.remove());
+      const list = Animate.currentActionList;
+      list.firstTick();
+      list.tick(1000);
+      list.tick(1050);
+      expect(element.parentElement).not.toBeNull();
+      expect(Number(element.getAttribute("opacity") ?? 1)).toBeCloseTo(0.5);
+      expect(callback).toHaveBeenCalledTimes(1);
+      list.tick(1100);
+      expect(element.parentElement).toBeNull();
+    },
+  );
   it("swaps stable array cells instead of replacing their values", () => {
     const array = new ArrayView({ values: [1, 2, 3] });
     expect(array.group.getParent()).toBe(Root.group);

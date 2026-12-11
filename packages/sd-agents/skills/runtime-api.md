@@ -16,6 +16,8 @@ Use `sd.reactive` for opt-in plain object / array state, or `sd.signal` and `sd.
 
 This is authoring state: P restores the picture, while JS variables and reactive state retain their authored values. Do not use model data to query the current displayed frame. Explicit node `startAnimate` timing overrides the surrounding animate scope. The `fusion-structures` example demonstrates swaps, rerooting and graph motion.
 
+Structural view removals use `node.exit()`: opacity fades from its current value to zero over the active timing, then the render node detaches. Use `node.onExit(exiting => { exiting.setOpacity(0).setScale(0.8); })` to customize synchronous exit actions; `onExit(null)` restores the default. Array cells expose their group; whole views expose `view.group`. Record exits inside `sd.animate` or node `startAnimate` so they have a nonzero duration. The hook runs once when authoring; rollback and replay reuse the recorded fade and structural actions. Low-level `node.remove()` remains a structural operation.
+
 ## Root canvas and lifecycle
 
 ```ts

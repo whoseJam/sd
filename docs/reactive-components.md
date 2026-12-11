@@ -26,6 +26,14 @@ dispose();
 
 `animate` 的回调必须同步，`await sd.pause()` 放在相邻的作用域之间。它不是数据回滚事务：回调抛错会保留已经发生的数据修改和对应动作，继续抛出原始错误，并恢复作用域。依赖计算优先用 computed；批量改变数组或多个字段时用 batch 或 animate。
 
+## 退出生命周期
+
+结构组件的 erase / remove / removeNode / removeEdge / removeLeaf 通过图元的 `exit()` 记录退出：默认从当前 opacity 淡出到 0，在所配置的 delay / duration 结束时才从渲染树移除。逻辑结构在编排时更新，退出中的 DOM 保留到动画终点。单个节点、标签、关联边和整个组件根组都遵循这条路径。
+
+用 `node.onExit(exiting => { exiting.setOpacity(0).setScale(0.8); })` 自定义同步视觉变化；数组单元可通过 `getCell(index).group` 配置，整个组件可通过 `view.group` 配置。回调沿用外部 animate 或显式 startAnimate 的时间参数，在编排退出时执行一次；回退和重放只回放记录的动作，不重新调用回调。`onExit(null)` 清除自定义行为并恢复默认淡出。
+
+底层 `SDNode.remove()` 仍是结构移除操作；需要退出动画时使用 exit。回退会先恢复同一 DOM 到原父级和同级位置，再从 0 反向恢复至原有透明度，包括初始 opacity 小于 1 的节点。
+
 ## 数组
 
 ```ts

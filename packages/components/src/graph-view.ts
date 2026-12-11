@@ -234,7 +234,7 @@ export class GraphView {
   removeEdge(source: NodeId, target: NodeId): this {
     const line = this.getEdge(source, target);
     this.edges.delete(this.edgeKey(source, target));
-    line.remove();
+    line.exit();
     return this;
   }
   removeNode(id: NodeId): this {
@@ -246,12 +246,12 @@ export class GraphView {
       )
         this.removeEdge(edge.source, edge.target);
     this.nodes.delete(String(id));
-    node.body.remove();
-    node.label.remove();
+    node.body.exit();
+    node.label.exit();
     return this.layoutCircle();
   }
   remove(): void {
-    this.group.remove();
+    this.group.exit();
   }
 }
 

@@ -72,6 +72,7 @@ export abstract class SDNode {
   protected timingFunction: ((t: number) => number) | undefined = undefined;
   protected ready: boolean = false;
   private hasLocalAnimation = false;
+  private exitCallback?: (node: this) => void;
   protected attributes: SDNodeAttributes = {
     opacity: 1,
     scale: [1, 1],
@@ -219,6 +220,17 @@ export abstract class SDNode {
     this.parent?.untrackChild(this);
     this.parent = undefined;
     return this;
+  }
+
+  onExit(callback: ((node: this) => void) | null | false | undefined): this {
+    this.exitCallback = callback || undefined;
+    return this;
+  }
+
+  exit(): this {
+    if (this.exitCallback) this.exitCallback(this);
+    else this.setOpacity(0);
+    return this.remove();
   }
 
   // No-op on the base class; Group overrides to splice from its nodes[]
