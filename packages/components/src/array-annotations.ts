@@ -4,6 +4,7 @@ import type { ArrayCell } from "./array-view.js";
 import type { ArrayView } from "./array-view.js";
 
 import { ArrowHead } from "./arrow-head.js";
+import { placeAndShow } from "./place-and-show.js";
 
 export class ArrayPointer {
   readonly group: Group;
@@ -64,9 +65,10 @@ export class ArrayPointer {
       box.y + (sign > 0 ? box.height : 0) + sign * (this.options.gap ?? 4);
     const tail = tip + sign * (this.options.length ?? 24);
     const center = box.x + box.width / 2;
-    this.line.setSourcePoint(center, tail).setTargetPoint(center, tip);
-    this.label.setCenter(center, tail + sign * 12);
-    this.group.setOpacity(1);
+    placeAndShow(this.group, [this.line, this.arrow.path, this.label], () => {
+      this.line.setSourcePoint(center, tail).setTargetPoint(center, tip);
+      this.label.setCenter(center, tail + sign * 12);
+    });
   }
   remove(): void {
     this.dispose();
@@ -128,11 +130,12 @@ export class ArrayBrace {
       first.y + (sign > 0 ? first.height : 0) + sign * (this.options.gap ?? 8);
     const middle = (first.x + last.x + last.width) / 2;
     const height = 8 * sign;
-    this.path.setD(
-      `M ${first.x} ${edge} L ${first.x} ${edge + height} L ${middle - 5} ${edge + height} L ${middle} ${edge + height * 1.5} L ${middle + 5} ${edge + height} L ${last.x + last.width} ${edge + height} L ${last.x + last.width} ${edge}`,
-    );
-    this.label.setCenter(middle, edge + height + sign * 18);
-    this.group.setOpacity(1);
+    placeAndShow(this.group, [this.path, this.label], () => {
+      this.path.setD(
+        `M ${first.x} ${edge} L ${first.x} ${edge + height} L ${middle - 5} ${edge + height} L ${middle} ${edge + height * 1.5} L ${middle + 5} ${edge + height} L ${last.x + last.width} ${edge + height} L ${last.x + last.width} ${edge}`,
+      );
+      this.label.setCenter(middle, edge + height + sign * 18);
+    });
   }
   remove(): void {
     this.dispose();

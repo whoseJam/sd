@@ -154,6 +154,99 @@ describe("shared structural authoring", () => {
     list.rollback().forceToFinish();
     expect(attribute(identity.line, "x2")).toBeCloseTo(24);
   });
+  it("places hidden annotations before fading, reverses and replays without flying in", () => {
+    const array = new ArrayView({ values: [1, 2], x: 200, y: 100 });
+    const pointer = new ArrayPointer(array, { label: "i" });
+    const brace = new ArrayBrace(array, { label: "prefix" });
+    const focus = new Focus();
+    const target = new Rect({ x: 200, y: 100, width: 80, height: 40 });
+    stage();
+    animate({ delay: 20, duration: 100, easing: (time) => time }, () => {
+      pointer.setTarget(0);
+      brace.setRange(0, 1);
+      focus.setTarget(target);
+    });
+    const list = Animate.currentActionList;
+    const geometry = [
+      pointer.line,
+      pointer.arrow.path,
+      pointer.label,
+      brace.path,
+      brace.label,
+      focus.box,
+    ];
+    for (const node of geometry) {
+      for (const actions of Object.values(list.actionsMap.get(node)))
+        for (const action of actions)
+          expect([action.l, action.r]).toEqual([20, 20]);
+    }
+    const groups = [pointer.group, brace.group, focus.group];
+    const pose = () =>
+      geometry.map((node) => {
+        const element = node.getRootRenderNode().element();
+        return ["x1", "y1", "x2", "y2", "d", "x", "y", "width", "height"].map(
+          (key) => element.getAttribute(key),
+        );
+      });
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1020);
+    const placed = pose();
+    expect(attribute(pointer.line, "x2")).toBe(224);
+    for (const elapsed of [25, 50, 75, 99, 100]) {
+      list.tick(1020 + elapsed);
+      expect(pose()).toEqual(placed);
+      for (const group of groups)
+        expect(attribute(group, "opacity")).toBeCloseTo(elapsed / 100);
+    }
+    const reverse = list.rollback();
+    reverse.firstTick();
+    reverse.tick(2000);
+    for (const elapsed of [25, 50, 75, 99]) {
+      reverse.tick(2000 + elapsed);
+      expect(pose()).toEqual(placed);
+      for (const group of groups)
+        expect(attribute(group, "opacity")).toBeCloseTo(1 - elapsed / 100);
+    }
+    reverse.forceToFinish();
+    for (const group of groups) expect(attribute(group, "opacity")).toBe(0);
+    const replay = list.replay();
+    replay.firstTick();
+    replay.tick(3000);
+    replay.tick(3020);
+    replay.tick(3070);
+    expect(pose()).toEqual(placed);
+    for (const group of groups)
+      expect(attribute(group, "opacity")).toBeCloseTo(0.5);
+  });
+  it("places a hidden pointer at its new target on reveal while visible moves still interpolate", () => {
+    const array = new ArrayView({ values: [1, 2, 3] });
+    const pointer = new ArrayPointer(array).setTarget(0);
+    stage();
+    animate({ duration: 100, easing: (time) => time }, () =>
+      pointer.setTarget(1),
+    );
+    let list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    expect(attribute(pointer.line, "x2")).toBe(52);
+    stage();
+    pointer.setTarget(null);
+    stage();
+    Animate.currentTimestamp = 2000;
+    animate({ duration: 100, easing: (time) => time }, () =>
+      pointer.setTarget(2),
+    );
+    list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(2000);
+    const expected = pointer.line.getTargetPoint()[0];
+    expect(attribute(pointer.line, "x2")).toBe(expected);
+    list.tick(2050);
+    expect(attribute(pointer.line, "x2")).toBe(expected);
+    expect(attribute(pointer.group, "opacity")).toBeCloseTo(0.5);
+  });
   it("follows a brace range and releases annotation subscriptions when removed", () => {
     const array = new ArrayView({ values: [1, 2, 3] });
     const brace = new ArrayBrace(array).setRange(0, 1).setLabel("prefix");

@@ -182,3 +182,16 @@ Use `ArrayView({ values, startIndex, x, y })` for cells containing strings, numb
 `CoordinatePlane({ x, y, width, height }).setViewBox(x, y, width, height)` uses mathematical coordinates. `plot(key, fn)` samples 128 finite segments and clips them to the view; `project(x, y)` converts data to scene coordinates. `new Focus().setTarget(nodeOrView)` records the target's authored geometry explicitly. These APIs use the shared Action timeline. Mathematical positive y translates upward for SVG and HTML controls. New nodes mount at the delay start for entry animation; reparenting existing nodes still commits at its endpoint.
 
 Prefer the modern APIs for new animations. The explicit `sd.pmake` namespace is a limited archived-authoring entry used by `pnpm legacy unified` for three verified historical samples, not the default creation API or a promise of full PMake compatibility.
+
+### Instantaneous setup before a fade
+
+For a hidden node, place its geometry at the animation start separately from its opacity transition:
+
+```ts
+sd.animate({ duration: 300 }, () => {
+  node.atStart((node) => node.setX(100).setY(50));
+  node.setOpacity(1);
+});
+```
+
+`atStart` records zero-duration changes for that node at the current interval's delay, then restores its previous timing, including on error. The callback must be synchronous; other nodes need their own explicit timing. Deferred reactive effects are outside this node-local override. Different timing intervals on the same property remain separate timeline instructions. Hidden ArrayPointer, ArrayBrace and Focus components place their geometry before fading; later visible target changes still interpolate. Rollback fades them out before restoring their hidden pose, and replay places them before fading again.

@@ -140,6 +140,32 @@ export abstract class SDNode {
     return this;
   }
 
+  /** Records synchronous setup at the start of this node's current interval. */
+  atStart(changes: (node: this) => void): this {
+    const saved = {
+      hasLocalAnimation: this.hasLocalAnimation,
+      delay: this.delayMs,
+      duration: this.durationMs,
+      timing: this.timingFunction,
+    };
+    this.startAnimate({ delay: this.delay(), duration: 0 });
+    try {
+      const result: unknown = changes(this);
+      if (
+        result &&
+        typeof result === "object" &&
+        typeof Reflect.get(result, "then") === "function"
+      )
+        throw new TypeError("atStart() requires synchronous changes");
+    } finally {
+      this.hasLocalAnimation = saved.hasLocalAnimation;
+      this.delayMs = saved.delay;
+      this.durationMs = saved.duration;
+      this.timingFunction = saved.timing;
+    }
+    return this;
+  }
+
   /**
    * Finalizes and applies the current animation sequence.
    * - Call this method after configuring properties with `startAnimate()` to finish the animation.
@@ -652,7 +678,7 @@ export abstract class SDNode {
       const delay = this.delay();
       const duration = this.duration();
       const timing = this.getTimingFunction();
-      deferAttribute(this, key, vo, (source) =>
+      deferAttribute(this, key, vo, delay, duration, (source) =>
         Animate.push(
           new Action(
             delay,

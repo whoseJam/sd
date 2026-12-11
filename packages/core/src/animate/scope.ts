@@ -9,13 +9,15 @@ export interface AnimationOptions {
 }
 
 interface PendingAttribute {
+  delay: number;
+  duration: number;
   source: unknown;
   commit: (source: unknown) => void;
 }
 
 interface AnimationScope {
   options: AnimationOptions;
-  pending: Map<object, Map<string, PendingAttribute>>;
+  pending: Map<object, Map<string, PendingAttribute[]>>;
 }
 
 let currentScope: AnimationScope | undefined;
@@ -28,6 +30,8 @@ export function deferAttribute<T>(
   target: object,
   key: string,
   source: T,
+  delay: number,
+  duration: number,
   commit: (source: T) => void,
 ): void {
   if (!currentScope) {
@@ -39,11 +43,19 @@ export function deferAttribute<T>(
     attributes = new Map();
     currentScope.pending.set(target, attributes);
   }
-  const previous = attributes.get(key);
-  attributes.set(key, {
-    source: previous ? previous.source : source,
+  const pending = attributes.get(key) ?? [];
+  const previous = pending.at(-1);
+  const sameInterval =
+    previous?.delay === delay && previous.duration === duration;
+  const next: PendingAttribute = {
+    delay,
+    duration,
+    source: sameInterval ? previous.source : source,
     commit: (initial) => commit(initial as T),
-  });
+  };
+  if (sameInterval) pending[pending.length - 1] = next;
+  else pending.push(next);
+  attributes.set(key, pending);
 }
 
 export function animate(options: AnimationOptions, changes: () => void): void {
@@ -76,7 +88,9 @@ export function animate(options: AnimationOptions, changes: () => void): void {
   } finally {
     currentScope = undefined;
     for (const attributes of scope.pending.values()) {
-      for (const pending of attributes.values()) pending.commit(pending.source);
+      for (const pending of attributes.values())
+        for (const instruction of pending)
+          instruction.commit(instruction.source);
     }
   }
 }

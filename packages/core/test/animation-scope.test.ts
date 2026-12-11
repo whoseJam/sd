@@ -97,6 +97,69 @@ describe("reactive changes on the SD timeline", () => {
     other.endAnimate();
   });
 
+  it("preserves instantaneous setup before interpolation of the same property", () => {
+    const rect = new Rect({ x: 0, opacity: 0 });
+    Animate.forceToFinish();
+    Animate.currentActionList = freshActionList();
+    animate({ delay: 20, duration: 100, easing: (time) => time }, () => {
+      rect.atStart((node) => node.setX(100));
+      rect.setX(200).setOpacity(1);
+    });
+    const list = Animate.currentActionList;
+    expect(list.actionsMap.get(rect).x.map(({ l, r }) => [l, r])).toEqual([
+      [20, 20],
+      [20, 120],
+    ]);
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1020);
+    expect(rect.getRootRenderNode().element().getAttribute("x")).toBe("100");
+    list.tick(1070);
+    expect(rect.getRootRenderNode().element().getAttribute("x")).toBe("150");
+    expect(rect.getRootRenderNode().element().getAttribute("opacity")).toBe(
+      "0.5",
+    );
+    list.forceToFinish();
+    const reverse = list.rollback();
+    reverse.firstTick();
+    reverse.tick(2000);
+    reverse.tick(2050);
+    expect(rect.getRootRenderNode().element().getAttribute("x")).toBe("150");
+    reverse.forceToFinish();
+    expect(rect.getRootRenderNode().element().getAttribute("x")).toBe("0");
+    const replay = list.replay();
+    replay.firstTick();
+    replay.tick(3000);
+    replay.tick(3020);
+    expect(rect.getRootRenderNode().element().getAttribute("x")).toBe("100");
+  });
+
+  it("restores inherited and local timing after setup, including thrown callbacks", () => {
+    const rect = new Rect();
+    const easing = (time: number) => time * time;
+    animate({ delay: 10, duration: 80 }, () => {
+      rect.atStart((node) => node.setX(100));
+      expect(rect.duration()).toBe(80);
+      rect.setOpacity(0.5);
+    });
+    expect(rect.duration()).toBe(0);
+    animate({ duration: 150 }, () => expect(rect.duration()).toBe(150));
+    rect.startAnimate({ delay: 25, duration: 70, easing });
+    expect(() =>
+      rect.atStart(() => {
+        throw new Error("setup error");
+      }),
+    ).toThrow("setup error");
+    expect([rect.delay(), rect.duration(), rect.getTimingFunction()]).toEqual([
+      25,
+      70,
+      easing,
+    ]);
+    expect(() => rect.atStart(() => Promise.resolve())).toThrow("synchronous");
+    expect(rect.duration()).toBe(70);
+    rect.endAnimate();
+  });
+
   it("restores scope after errors and rejects asynchronous changes", () => {
     expect(() =>
       animate({ duration: 10 }, () => {
