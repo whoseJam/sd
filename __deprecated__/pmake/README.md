@@ -29,17 +29,18 @@ pnpm start
 
 打开 <http://127.0.0.1:8765/legacy/index.html>。默认构建各版本现存的数组、树、小图和矩形示例。链接在新标签页加载该快照自己的运行时，不把旧 API 注入当前 SD 页面。使用小写 `n` 前进、`p` 回退；Version 1 的原始按键只绑定小写字母。
 
-构建指定动画、整份课件或逐脚本检查：
+构建指定动画、单份课件、全部课件或逐脚本检查：
 
 ```sh
 pnpm legacy build v2 --animation unit/Reactive.js
 pnpm legacy build v2 --deck work/扫描线
+pnpm legacy build v2 --decks
 pnpm legacy build v2 --all
 pnpm legacy build v2 --failed
 pnpm legacy catalog
 ```
 
-归档中的辅助模块也会列为脚本候选；构建成功不代表它是可独立播放的动画。原始示例中可能有已经失效的 API、缺失素材或未完成代码，逐文件失败会写入 `dist/legacy/<version>/build-results.json`，命令返回非零状态。构建状态与播放验收分开，完整课件只有在其动画均构建通过后才显示为构建通过。
+归档中的辅助模块也会列为脚本候选；构建成功不代表它是可独立播放的动画。原始示例中可能有已经失效的 API、缺失素材或未完成代码，逐文件失败会写入 `dist/legacy/<version>/build-results.json`，命令返回非零状态。`--decks` 批量生成课件与独立章节入口，`--all` 仅检查脚本候选。`deck-inventory.json` 记录每份课件实际引用的正文、动画、资源、空文件和外站。构建状态与播放验收分开；缺失或空正文、未成功构建的引用动画会作为课件缺项报告。当前全量浏览器巡检仍发现运行时 API 和组件能力缺口，不能把构建通过解释为课件已经完整可播放。见 [历史课件现状](../../docs/historical-playback-status.md)。
 
 `REVEAL_ROOT` 可以替换输出根目录，仍需把该根目录作为 HTTP 服务根路径。此维护命令需要系统 `tar`，在 macOS / Linux 和提供 tar 的 Windows 环境运行。当前验证环境为 macOS；没有宣称已完成 Windows 验证。
 

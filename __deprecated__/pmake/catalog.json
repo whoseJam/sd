@@ -24295,6 +24295,320 @@
           "bytes": 924
         }
       ]
+    },
+    {
+      "id": "v1-deck-recovery-7b02233110",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "7b02233110c5adf116b0dbb2643c8d62e0897818",
+      "archive": "v1-deck-recovery-7b02233110.tar.gz",
+      "sha256": "3afa57d5792c2581287353aed675b871d5467823e4f94aa4df794b2ff47ac7e0",
+      "snapshots": [
+        "v1"
+      ],
+      "files": [
+        {
+          "path": "work/斜率优化dp/picture.html",
+          "blob": "d661e35c6f376616cb2e93b7119409753875f49d",
+          "bytes": 219
+        }
+      ]
+    },
+    {
+      "id": "v1-deck-recovery-7ed8514ea6",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "7ed8514ea62f4218575be04d537f972770250cac",
+      "archive": "v1-deck-recovery-7ed8514ea6.tar.gz",
+      "sha256": "4fa27015052144a63349b174ddd80bf4da7d5cf33b159a08cd02ef99f44c16a8",
+      "snapshots": [
+        "v1"
+      ],
+      "files": [
+        {
+          "path": "work/单调栈优化dp/单调栈概述/单调栈.js",
+          "blob": "5827bf650b483e751b13fe543988dfe95dfb7813",
+          "bytes": 1178
+        }
+      ]
+    },
+    {
+      "id": "v1-deck-recovery-886a1a860e",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "886a1a860e82782e9cf2fb4936e008a647f763ae",
+      "archive": "v1-deck-recovery-886a1a860e.tar.gz",
+      "sha256": "4abf2c48a863f7b4e1a63e9374350cc263c305ade94895b44c93ee799baa9b17",
+      "snapshots": [
+        "v1"
+      ],
+      "files": [
+        {
+          "path": "work/LIS/animation/最长上升子序列.js",
+          "blob": "1510df42b9c075f0b6e92acb4b8404372b90750e",
+          "bytes": 1553
+        }
+      ]
+    },
+    {
+      "id": "v1-deck-recovery-a23401723d",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "a23401723d4c50d089b01bc1b7c97c177b361268",
+      "archive": "v1-deck-recovery-a23401723d.tar.gz",
+      "sha256": "409cc7379b4075ed8f9d32237ad21bb84305345eb45baa89ab82d009b9bed001",
+      "snapshots": [
+        "v1"
+      ],
+      "files": [
+        {
+          "path": "work/DFS/折半搜索概述/ppt.html",
+          "blob": "44aa5d9bc8e99da993ef479ee4b6087832e965d0",
+          "bytes": 1027
+        },
+        {
+          "path": "work/DFS/折半搜索概述/折半搜索优化效率.js",
+          "blob": "9a4bacdacc2ac86ef9e0355aff6d801bde2ce478",
+          "bytes": 724
+        },
+        {
+          "path": "work/DFS/送礼物/ppt.html",
+          "blob": "45b20808c5266f6797eaeae030feccb57b1be71e",
+          "bytes": 310
+        },
+        {
+          "path": "work/DFS/送礼物/送礼物.js",
+          "blob": "0ea1a45e966e9e5733e43e93d9b147a8107f3251",
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "id": "v1-deck-recovery-cd61ea40da",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "cd61ea40da19485e288cac7ae4d8ee46c41adf55",
+      "archive": "v1-deck-recovery-cd61ea40da.tar.gz",
+      "sha256": "e06fa8911047940486116340c2e7bbbf2e035793f5d823038eeac24f87ee08ac",
+      "snapshots": [
+        "v1"
+      ],
+      "files": [
+        {
+          "path": "work/莫比乌斯反演/animation/数论分块.js",
+          "blob": "d7f302091d6dfc2a56f04979307ee97341d619a9",
+          "bytes": 1342
+        },
+        {
+          "path": "work/莫比乌斯反演/animation/能量采集.js",
+          "blob": "69965a373471f2efb949237218bb4fabe7443f48",
+          "bytes": 896
+        }
+      ]
+    },
+    {
+      "id": "v2-deck-recovery-32b04995da",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "32b04995dad23ff254a079555346de0aea209555",
+      "archive": "v2-deck-recovery-32b04995da.tar.gz",
+      "sha256": "af12a7d0e9e371b498d777a19a2c5b5bb5d836c6f6a54f834dc909636c4b6a36",
+      "snapshots": [
+        "v2"
+      ],
+      "files": [
+        {
+          "path": "work/数论/同余方程/CLooooops/CLooooops.cpp",
+          "blob": "c3feea50910e4318272a14363138f7eb22663250",
+          "bytes": 756
+        },
+        {
+          "path": "work/数论/同余方程/CLooooops/ppt.html",
+          "blob": "0ae4445bae64a4362c842a9416b0389e3c72e09a",
+          "bytes": 1322
+        }
+      ]
+    },
+    {
+      "id": "v2-deck-recovery-6a03554cbe",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "6a03554cbe23ab5652cf6b1368ba52430abb6926",
+      "archive": "v2-deck-recovery-6a03554cbe.tar.gz",
+      "sha256": "6105a0481cb93f3a6e6a3d3d9c168834eb71408fa30f9a3a7086f7cd0be2a97e",
+      "snapshots": [
+        "v2"
+      ],
+      "files": [
+        {
+          "path": "work/综合题单1/盾构机/ppt.html",
+          "blob": "a22c2c9c9a8206b735c049440979f331d38f27ad",
+          "bytes": 2041
+        },
+        {
+          "path": "work/综合题单1/盾构机/对角线移动.js",
+          "blob": "0f7f7d726614d7b12af311da6e8c653c8b0fbe15",
+          "bytes": 409
+        },
+        {
+          "path": "work/综合题单1/盾构机/直线移动.js",
+          "blob": "09c9c2909d10363c2796620334a05a5b56a73cef",
+          "bytes": 548
+        },
+        {
+          "path": "work/综合题单1/盾构机/综合移动.js",
+          "blob": "e98eaa4458b2e5071f28a2ca868d094ca3f51f9d",
+          "bytes": 365
+        }
+      ]
+    },
+    {
+      "id": "v2-deck-recovery-7ed8514ea6",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "7ed8514ea62f4218575be04d537f972770250cac",
+      "archive": "v2-deck-recovery-7ed8514ea6.tar.gz",
+      "sha256": "5a0cd622fe25725032657dfd0ed92bbac765043eaed2d09a5cf854245e06d64c",
+      "snapshots": [
+        "v2"
+      ],
+      "files": [
+        {
+          "path": "work/单调栈优化dp/单调栈概述/单调栈.js",
+          "blob": "5827bf650b483e751b13fe543988dfe95dfb7813",
+          "bytes": 1178
+        }
+      ]
+    },
+    {
+      "id": "v2-deck-recovery-97e1f0466e",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "97e1f0466e3f3652819769bf582faf3829bc9c65",
+      "archive": "v2-deck-recovery-97e1f0466e.tar.gz",
+      "sha256": "0f729714a0bf8e4a341b4dcc41f5564e12a0c6e6a1f92e642fe6387dc8d44a8a",
+      "snapshots": [
+        "v2"
+      ],
+      "files": [
+        {
+          "path": "work/莫队/回滚莫队/回滚.js",
+          "blob": "79b336586dab9e3fc7f29af6f6bee5c28a553de4",
+          "bytes": 3095
+        }
+      ]
+    },
+    {
+      "id": "v2-deck-recovery-a6f8cc0084",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "a6f8cc00846dce978709a66d5f71a764a28fece8",
+      "archive": "v2-deck-recovery-a6f8cc0084.tar.gz",
+      "sha256": "6ccd4843a849f5ad47d77f5048403001a5ec008d6e8596c89d286b7049c155e2",
+      "snapshots": [
+        "v2"
+      ],
+      "files": [
+        {
+          "path": "work/网络流/网络流概述/ppt.html",
+          "blob": "c5515477bd03ea4beca189bf2a97fff9cc9e3a22",
+          "bytes": 427
+        }
+      ]
+    },
+    {
+      "id": "v2-deck-recovery-bd1f70ea51",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "bd1f70ea513f4d54d1c1cc26cb5a8ba9fa27fbb4",
+      "archive": "v2-deck-recovery-bd1f70ea51.tar.gz",
+      "sha256": "6c51a1f2649a83732c21b7ebbe3a7a43bb11084349453053b858467f4cf655ea",
+      "snapshots": [
+        "v2"
+      ],
+      "files": [
+        {
+          "path": "work/ADHOC/动规题2/大师/ppt.html",
+          "blob": "0c53ea04c893d1adc21a77fe874def0513cbb02f",
+          "bytes": 3489
+        },
+        {
+          "path": "work/ADHOC/动规题2/大师/人类智慧.js",
+          "blob": "6137492bd2607d296453d2975a38e6b05c9ddbb6",
+          "bytes": 1766
+        },
+        {
+          "path": "work/ADHOC/动规题2/大师/样例解释.js",
+          "blob": "d2dc2c3d7afdf440fb1c966277aaedb8edc83cfb",
+          "bytes": 1427
+        },
+        {
+          "path": "work/ADHOC/动规题2/大师/直观感受.js",
+          "blob": "19efab87fc4d6b2819b1fe27ccb546e1943037b8",
+          "bytes": 1261
+        },
+        {
+          "path": "work/ADHOC/动规题2/子序列/ppt.html",
+          "blob": "6f3199b658d5c8ae7ccb70d1859d006812c30366",
+          "bytes": 1928
+        },
+        {
+          "path": "work/ADHOC/动规题2/子序列/状态转移.js",
+          "blob": "7895714b19a6fe8930622c58ff01ebc6c209aa20",
+          "bytes": 925
+        },
+        {
+          "path": "work/ADHOC/动规题2/子序列/笛卡尔树.js",
+          "blob": "20b545d5e024e59114268e5389c0e7dde759ccd0",
+          "bytes": 1124
+        },
+        {
+          "path": "work/ADHOC/动规题2/异或较小/01trie.js",
+          "blob": "e2607fc1d85e9326c5f49c02f851269bad1454b3",
+          "bytes": 2840
+        },
+        {
+          "path": "work/ADHOC/动规题2/异或较小/ppt.html",
+          "blob": "806ba8b91b76aa31e98eb52968ee29082c8af6c8",
+          "bytes": 4986
+        },
+        {
+          "path": "work/ADHOC/动规题2/异或较小/状态转移1.js",
+          "blob": "1f4790bfbfd07ccfe359e0891ffa9c875b92db4f",
+          "bytes": 1417
+        },
+        {
+          "path": "work/ADHOC/动规题2/异或较小/状态转移2.js",
+          "blob": "3047e4f6f21a9f9fe6c7233108175c648b1baf9c",
+          "bytes": 1444
+        },
+        {
+          "path": "work/ADHOC/动规题2/异或较小/转移图1.js",
+          "blob": "d581bc5e4d4ca80acda8101c21913c1d0836ae38",
+          "bytes": 2675
+        },
+        {
+          "path": "work/ADHOC/动规题2/异或较小/转移图2.js",
+          "blob": "41d81ff980ad9806278ee3f698a95c23b55a7d2c",
+          "bytes": 2675
+        },
+        {
+          "path": "work/ADHOC/动规题2/游戏/ppt.html",
+          "blob": "560554158a3f80d056c5ff98210b2f68f1dd41e6",
+          "bytes": 1520
+        }
+      ]
+    },
+    {
+      "id": "v2-deck-recovery-f3e39a14d1",
+      "label": "Deleted PPT content and assets restored from Git history",
+      "commit": "f3e39a14d18f3468244134e374578382ccdd48a8",
+      "archive": "v2-deck-recovery-f3e39a14d1.tar.gz",
+      "sha256": "da869d2f2c6c0f105ba5705ba55be4f93df5d47891b66ff7cf9a042b88b8f19e",
+      "snapshots": [
+        "v2"
+      ],
+      "files": [
+        {
+          "path": "work/SPFA/SPFA实现/SPFA.js",
+          "blob": "68bf15ad2e65fa8e8843a5b6d80c781975ab9371",
+          "bytes": 3062
+        },
+        {
+          "path": "work/SPFA/SPFA实现/ppt.html",
+          "blob": "3d1daf2ca7826fdac503b228fe3e329b727b2309",
+          "bytes": 1991
+        }
+      ]
     }
   ]
 }

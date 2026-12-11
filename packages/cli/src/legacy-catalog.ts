@@ -95,3 +95,31 @@ export function escapeHtml(value: string): string {
 export function animationOutput(relative: string): string {
   return `animations/${relative.replace(/\.(js|ts)$/, ".html")}`;
 }
+
+export function topLevelDecks(snapshot: LegacySnapshot): string[] {
+  const directories = snapshot.files
+    .filter((file) => file.path.endsWith("/ppt.html"))
+    .map((file) => path.posix.dirname(file.path))
+    .sort();
+  return directories.filter(
+    (directory) =>
+      !directories.some(
+        (parent) => parent !== directory && directory.startsWith(parent + "/"),
+      ),
+  );
+}
+
+export function playbackSnapshot(
+  catalog: LegacyCatalog,
+  snapshot: LegacySnapshot,
+): LegacySnapshot {
+  return {
+    ...snapshot,
+    files: [
+      ...snapshot.files,
+      ...(catalog.supplements ?? [])
+        .filter((entry) => entry.snapshots.includes(snapshot.id))
+        .flatMap((entry) => entry.files),
+    ],
+  };
+}

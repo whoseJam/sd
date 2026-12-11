@@ -12,6 +12,7 @@ import {
   isAnimation,
   readLegacyCatalog,
   sourcePath,
+  topLevelDecks,
   verifyArchive,
   verifySources,
 } from "../src/legacy-catalog.js";
@@ -80,6 +81,18 @@ describe("PMake preservation", () => {
     expect(recovered.filter((file) => file.path.endsWith(".js"))).toHaveLength(
       1089,
     );
+  });
+
+  it("lists every top-level deck without treating included chapters as extra courses", () => {
+    expect(
+      catalog.snapshots.map((snapshot) => topLevelDecks(snapshot).length),
+    ).toEqual([117, 197, 2, 2]);
+    const snapshot = getSnapshot(catalog, "v2");
+    expect(topLevelDecks(snapshot)).toContain("work/扫描线");
+    expect(topLevelDecks(snapshot)).not.toContain("work/扫描线/矩形周长");
+    expect(
+      snapshot.files.filter((file) => file.path.endsWith("/ppt.html")),
+    ).toHaveLength(783);
   });
 
   it("rejects unknown versions and escaping source paths", () => {

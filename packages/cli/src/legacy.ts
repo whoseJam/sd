@@ -9,6 +9,7 @@ import type { LegacySnapshot } from "./legacy-catalog.js";
 import {
   buildAnimation,
   buildDeck,
+  buildDecks,
   buildRuntime,
   extractSnapshot,
 } from "./legacy-build.js";
@@ -16,7 +17,9 @@ import {
   escapeHtml,
   getSnapshot,
   isAnimation,
+  playbackSnapshot,
   readLegacyCatalog,
+  topLevelDecks,
 } from "./legacy-catalog.js";
 import { copyVendorAssets } from "./utils.js";
 
@@ -36,7 +39,8 @@ function readResults(snapshot: LegacySnapshot): LegacyBuildResult[] {
 
 function writeIndex(): void {
   const catalog = readLegacyCatalog(archiveRoot);
-  const sections = catalog.snapshots.map((snapshot) => {
+  const sections = catalog.snapshots.map((preserved) => {
+    const snapshot = playbackSnapshot(catalog, preserved);
     const results = new Map(
       readResults(snapshot).map((result) => [result.source, result]),
     );
@@ -46,17 +50,30 @@ function writeIndex(): void {
       const label =
         result?.status === "built"
           ? `<a href="${encodeURI(snapshot.id + "/" + result.output)}" target="_blank" rel="noopener">${name}</a> <small>构建通过 · 播放待验收</small>`
-          : `${name} <small>${result?.status === "failed" ? "构建失败" : "未构建"}</small>`;
+          : `${name} <small>${result?.status === "failed" ? "存在构建或内容缺项" : "未构建"}</small>`;
       const command = `pnpm legacy build ${snapshot.id} --animation ${JSON.stringify(entry.path)}`;
       return `<li>${label}<details><summary>构建命令与诊断</summary><code>${escapeHtml(command)}</code>${result?.error ? `<pre>${escapeHtml(result.error)}</pre>` : ""}</details></li>`;
     });
-    const decks = [...results.values()]
-      .filter((result) => result.source.endsWith("/ppt.html"))
-      .map(
-        (result) =>
-          `<li>${result.status === "built" ? `<a href="${encodeURI(snapshot.id + "/" + result.output)}" target="_blank" rel="noopener">${escapeHtml(result.source)}</a>` : escapeHtml(result.source)} · ${result.status}</li>`,
-      );
-    return `<section><h2>${escapeHtml(snapshot.label)}</h2><p>${snapshot.commit} · ${snapshot.files.filter(isAnimation).length} 个脚本候选；包含辅助模块，不等于独立动画数。</p>${decks.length ? `<h3>已构建课件</h3><ul>${decks.join("\n")}</ul>` : ""}<ul>${entries.join("\n")}</ul></section>`;
+    const roots = new Set(topLevelDecks(snapshot));
+    const deckEntry = (source: string) => {
+      const result = results.get(source);
+      const directory = path.posix.dirname(source);
+      const label = result?.output
+        ? `<a href="${encodeURI(snapshot.id + "/" + result.output)}" target="_blank" rel="noopener">${escapeHtml(directory)}</a>`
+        : escapeHtml(directory);
+      return `<li>${label} <small>${result?.status === "built" ? "构建通过 · 播放待验收" : result?.status === "failed" ? "存在构建或内容缺项" : "未构建"}</small>${result?.error ? `<pre>${escapeHtml(result.error)}</pre>` : ""}</li>`;
+    };
+    const decks = [...roots].map((directory) =>
+      deckEntry(directory + "/ppt.html"),
+    );
+    const chapters = snapshot.files
+      .filter(
+        (file) =>
+          file.path.endsWith("/ppt.html") &&
+          !roots.has(path.posix.dirname(file.path)),
+      )
+      .map((file) => deckEntry(file.path));
+    return `<section><h2>${escapeHtml(snapshot.label)}</h2><p>${snapshot.commit} · ${snapshot.files.filter(isAnimation).length} 个脚本候选；包含辅助模块，不等于独立动画数。</p><p><a href="${snapshot.id}/deck-inventory.json">正文和资源依赖清单</a> · <code>pnpm legacy build ${snapshot.id} --decks</code></p><h3>课件入口（${decks.length}）</h3><ul>${decks.join("\n")}</ul><details><summary>独立章节（${chapters.length}）</summary><ul>${chapters.join("\n")}</ul></details><details><summary>动画脚本候选</summary><ul>${entries.join("\n")}</ul></details></section>`;
   });
   fs.mkdirSync(outputRoot, { recursive: true });
   fs.writeFileSync(
@@ -87,15 +104,17 @@ async function main(): Promise<void> {
   }
   if (command !== "build" || !snapshotId) {
     throw new Error(
-      "Usage: pnpm legacy list | catalog | build <v1|v2|transition|v3> [--animation <path> | --deck <directory> | --all | --failed]",
+      "Usage: pnpm legacy list | catalog | build <v1|v2|transition|v3> [--animation <path> | --deck <directory> | --decks | --all | --failed]",
     );
   }
   let animation: string | undefined;
   let deck: string | undefined;
+  let allDecks = false;
   let all = false;
   let failedOnly = false;
   for (let index = 0; index < flags.length; index++) {
-    if (flags[index] === "--all") all = true;
+    if (flags[index] === "--decks") allDecks = true;
+    else if (flags[index] === "--all") all = true;
     else if (flags[index] === "--failed") failedOnly = true;
     else if (flags[index] === "--animation" && flags[index + 1])
       animation = flags[++index];
@@ -104,10 +123,11 @@ async function main(): Promise<void> {
     else throw new Error(`Unknown or incomplete flag: ${flags[index]}`);
   }
   if (
-    [all, failedOnly, Boolean(animation), Boolean(deck)].filter(Boolean)
-      .length > 1
+    [all, allDecks, failedOnly, Boolean(animation), Boolean(deck)].filter(
+      Boolean,
+    ).length > 1
   )
-    throw new Error("Choose --animation, --deck, --all or --failed");
+    throw new Error("Choose --animation, --deck, --decks, --all or --failed");
   const snapshot = getSnapshot(catalog, snapshotId);
   const output = path.join(outputRoot, snapshot.id);
   const sources = path.join(outputRoot, "sources", snapshot.id);
@@ -139,9 +159,10 @@ async function main(): Promise<void> {
   const previousResults = new Map(
     readResults(snapshot).map((result) => [result.source, result]),
   );
+  const expanded = playbackSnapshot(catalog, snapshot);
   const selected = animation
     ? [animation]
-    : snapshot.files
+    : expanded.files
         .filter(
           (file) =>
             isAnimation(file) &&
@@ -168,12 +189,20 @@ async function main(): Promise<void> {
       `${result.status}\t${result.source}${result.error ? "\n" + result.error : ""}`,
     );
   };
-  if (deck) {
-    for (const result of await buildDeck(sources, output, snapshot, deck))
+  if (allDecks) {
+    await buildDecks(
+      sources,
+      output,
+      expanded,
+      topLevelDecks(expanded),
+      record,
+    );
+  } else if (deck) {
+    for (const result of await buildDeck(sources, output, expanded, deck))
       record(result);
   } else {
     for (const source of selected)
-      record(await buildAnimation(sources, output, snapshot, source));
+      record(await buildAnimation(sources, output, expanded, source));
   }
   writeIndex();
   console.log(
