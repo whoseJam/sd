@@ -89,3 +89,22 @@ export function animate(options: AnimationOptions, changes: () => void): void {
     }
   }
 }
+
+export function animateDerived(
+  options: AnimationOptions,
+  changes: () => void,
+): void {
+  if (!currentScope) return animate(options, changes);
+  for (const value of [options.delay, options.duration])
+    if (value !== undefined && (!Number.isFinite(value) || value < 0))
+      throw new RangeError("Animation timing must be finite and non-negative");
+  const result: unknown = withAnimationTimings([normalizeTiming(options)], () =>
+    batch(changes),
+  );
+  if (
+    result &&
+    typeof result === "object" &&
+    typeof Reflect.get(result, "then") === "function"
+  )
+    throw new TypeError("Animation changes must be synchronous");
+}

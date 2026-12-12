@@ -17,7 +17,8 @@ export type { AxisTicks } from "./axis-view.js";
 export { LabelView } from "./label-view.js";
 export type { LabelSource } from "./label-view.js";
 export { PresentationDrag } from "./presentation-drag.js";
-export { CompositeView } from "./composite-view.js";
+export { CompositeView, LayoutGroup } from "./composite-view.js";
 export { Focus } from "./focus.js";
 
 export * as pmake from "./pmake.js";
+export type { LayoutBox } from "./composite-view.js";

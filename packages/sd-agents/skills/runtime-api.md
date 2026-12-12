@@ -80,7 +80,7 @@ sd.Line       sd.Polyline    sd.Path    sd.PathPen
 sd.Text       sd.Math
 ```
 
-`Math` renders MathJax (TeX source). `Text` is plain.
+`Math` renders MathJax (TeX source). `Text` is plain. Both own a presentation group so text and temporary morph glyphs share transforms and opacity. For low-level DOM inspection, the root can be a group rather than a `<text>` element.
 
 ### Controls (interactive demos)
 
@@ -181,7 +181,7 @@ Use `ArrayView({ values, startIndex, x, y })` for cells containing strings, numb
 
 `CoordinatePlane({ x, y, width, height }).setViewBox(x, y, width, height)` uses mathematical coordinates. `plot(key, fn)` samples 128 finite segments and clips them to the view; `project(x, y)` converts data to scene coordinates. `new Focus().setTarget(nodeOrView)` records the target's authored geometry explicitly. These APIs use the shared Action timeline. Mathematical positive y translates upward for SVG and HTML controls. New nodes mount at the delay start for entry animation; reparenting existing nodes still commits at its endpoint.
 
-Prefer the modern APIs for new animations. The explicit `sd.pmake` namespace is a limited archived-authoring entry used by `pnpm legacy unified` for three verified historical samples, not the default creation API or a promise of full PMake compatibility.
+Prefer the modern APIs for new animations. The explicit `sd.pmake` namespace is a limited archived-authoring entry used by `pnpm legacy unified` and the historical migration library, not the default creation API or a promise of full PMake compatibility.
 
 ### Explicit assignment boundaries
 
@@ -208,7 +208,7 @@ line.endAnimate();
 
 Reactive effects retain their actual changed dependencies' timing across an outer batch, through cached computed values and dynamic dependency branches. If one effect combines dependencies modified with different intervals or easing, an untimed visual output throws a timing conflict. Split the steps or explicitly configure the output node's timing; never assume last-write timing. `peek` and `untracked` reads do not contribute timing dependencies.
 
-Use `CompositeView(body, targetGroup)` for a shape with owned content. Its `group` transforms/fades the whole component; `body` defines layout bounds. `addContent(key, node, layout)` initializes child layout at the interval start before fading, then binds future source changes with inherited timing. Update only the child inside a layout callback. Array cells and composites share content ownership checks. Layout bounds exclude overflowing content; `getRenderBounds()` includes visible descendants for framing.
+Use `CompositeView(body, targetGroup)` for a shape with owned content. Its `group` transforms/fades the whole component; `body` defines layout bounds. `addContent(key, node, layout)` initializes child layout at the interval start before fading, then binds future source changes with inherited timing. Update only the child inside a layout callback. Array cells and composites share content ownership checks. Array cells expose their common `frame`; auxiliary annotations attach there without changing the scalar content owner. Layout bounds exclude overflowing content; `getRenderBounds()` includes visible descendants for framing.
 
 Composite transforms use a fixed local pivot, defaulting to `[0, 0]`. Named/percentage transform origins resolve to coordinates when assigned. Set a numeric pivot explicitly for an animation rather than relying on overflowing content to define a CSS transform box.
 
@@ -237,3 +237,11 @@ Subtext styling accepts an occurrence number or `"first"`, `"last"`, `"all"`. In
 Whole cells and cell contents have separate ownership operations: `ArrayView.takeCell(index)` / `insertCell(index, cell)` preserve frame/content identity, while `takeContent` / `adoptContent` move only the contents. Explicit whole-cell release/adoption preserves the on-screen start position and currently requires translation-only ancestors. `ownerOf(cell)` returns its authored array owner; released cells have none. Direct `transferTo` retains its endpoint reparenting behavior. Playback rollback restores visuals, not authored ownership.
 
 The historical facade's modern text/shape getters and setters use local mathematical coordinates, while its old positional methods retain screen-y conversion. Modern Line object options use core coordinates directly. Scalar Text scale is normalized to a pair. Historical named/percentage shape origins resolve against primary geometry, not overflowing children. Cell facades follow identity across array owners.
+
+### Explicit layout bounds and historical layout effects
+
+`sd.LayoutGroup` aggregates child layout bounds by default. Call `setLayoutBox({ x, y, width, height })` to declare a finite, positive-size local mathematical viewport; overflowing children still contribute to visible framing, but do not resize that viewport. `getLayoutBox()` reads the declared box. Composite primary geometry remains the bounds source when no explicit viewport is declared.
+
+Historical `sd.pmake.Group` accepts `layoutBox` in its options. The migration metadata binds the earlier 40×40 default explicitly; modern sources keep aggregate bounds. Historical Group/shape/cell/line composition uses the same shared components. Group containers normalize facade children to their owned core nodes.
+
+Historical named `object.effect(name, callback)` tracks geometric position/size/center reads and ordinary opt-in reactive signals through the shared effect scheduler. It replaces an existing effect with the same name and is disposed with the object. Only getters implemented as tracked geometric reads establish geometry dependencies; do not assume arbitrary native getters are reactive. Setter internals do not subscribe to their own implementation reads. Derived writes inherit changed-input timing; conflicting timings require separate steps or explicit output timing. Group's explicit layout box prevents child-layout feedback from resizing the parent.

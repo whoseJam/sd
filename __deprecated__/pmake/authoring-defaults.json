@@ -4,7 +4,7 @@
     "v1": "viewport-v1",
     "v2": "axis-v2",
     "transition": "axis-v2",
-    "v3": "axis-v2"
+    "v3": "native-v3"
   },
   "profiles": {
     "viewport-v1": {
@@ -21,6 +21,14 @@
         "ticks": false,
         "labels": false,
         "arrows": true
+      },
+      "group": {
+        "layoutBox": {
+          "x": 0,
+          "y": -40,
+          "width": 40,
+          "height": 40
+        }
       }
     },
     "axis-v2": {
@@ -37,6 +45,33 @@
         "ticks": true,
         "labels": true,
         "arrows": false
+      },
+      "group": {
+        "layoutBox": {
+          "x": 0,
+          "y": -40,
+          "width": 40,
+          "height": 40
+        }
+      }
+    },
+    "native-v3": {
+      "coordinate": {
+        "width": 300,
+        "height": 300,
+        "viewBox": [
+          0,
+          0,
+          10,
+          10
+        ],
+        "axisCrossing": "edges",
+        "ticks": true,
+        "labels": true,
+        "arrows": false
+      },
+      "group": {
+        "layoutBox": null
       }
     }
   },

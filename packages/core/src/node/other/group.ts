@@ -65,8 +65,8 @@ export class Group extends SDSVGNode {
   protected adoptChild(child: SDNode): void {
     const old = child.getParent();
     if (old instanceof Group && old !== this) old.untrackChild(child);
-    child.setParent(this);
     if (this.nodes.indexOf(child) === -1) this.nodes.push(child);
+    child.setParent(this);
   }
 
   untrackChild(child: SDNode): void {

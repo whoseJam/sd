@@ -1,10 +1,36 @@
 import type { SDNode } from "@whosejam/sd-core";
 
-import { Group, svg } from "@whosejam/sd-core";
+import { Group, Rect, svg } from "@whosejam/sd-core";
 
 import { contentOwners } from "./content-ownership.js";
 
-class FrameGroup extends Group {
+export type LayoutBox = { x: number; y: number; width: number; height: number };
+
+export class LayoutGroup extends Group {
+  private viewport?: Rect;
+  getLayoutBox(): LayoutBox | undefined {
+    return this.viewport?.getLocalBox();
+  }
+  setLayoutBox(box: LayoutBox): this {
+    if (
+      ![box.x, box.y, box.width, box.height].every(Number.isFinite) ||
+      box.width <= 0 ||
+      box.height <= 0
+    )
+      throw new RangeError(
+        "Layout box must have finite position and positive size",
+      );
+    if (!this.viewport) {
+      this.viewport = new Rect({ ...box, opacity: 0 });
+      this.appendChild(this.viewport);
+    } else
+      this.viewport
+        .setX(box.x)
+        .setY(box.y)
+        .setWidth(box.width)
+        .setHeight(box.height);
+    return this;
+  }
   body?: SDNode;
   private renderedTransform?: {
     translate: [number, number];
@@ -53,18 +79,23 @@ class FrameGroup extends Group {
     );
   }
   override getLocalBox() {
-    return this.body?.getParentAABB() ?? { x: 0, y: 0, width: 0, height: 0 };
+    return (
+      this.viewport?.getParentAABB() ??
+      this.body?.getParentAABB() ??
+      super.getLocalBox()
+    );
   }
 }
 
 export class CompositeView {
-  readonly group: Group;
+  readonly group: LayoutGroup;
   private contents = new Map<string | SDNode, SDNode>();
   private bindings = new Map<SDNode, () => void>();
 
   constructor(
     readonly body: SDNode,
     target: Group = svg(),
+    options: { opacity?: number } = {},
   ) {
     if (contentOwners.has(body)) throw new Error("Body already has an owner");
     for (
@@ -74,7 +105,10 @@ export class CompositeView {
     )
       if (ancestor === body)
         throw new Error("Composite body cannot contain its target");
-    const group = new FrameGroup({ targetNode: target });
+    const group = new LayoutGroup({
+      targetNode: target,
+      opacity: options.opacity,
+    });
     group.body = body;
     group.setTransformOrigin([0, 0]);
     this.group = group;
@@ -193,12 +227,15 @@ export class CompositeView {
     const owner = contentOwners.get(content);
     if (owner instanceof CompositeView) owner.removeContent(content, false);
   }
-  remove(): void {
+  dispose(): void {
     for (const dispose of this.bindings.values()) dispose();
     this.bindings.clear();
     for (const content of this.contents.values()) contentOwners.delete(content);
     contentOwners.delete(this.body);
     this.contents.clear();
+  }
+  remove(): void {
+    this.dispose();
     this.group.exit();
   }
 }

@@ -1,4 +1,13 @@
-import { Animate, Group, Line, Rect, animate, color } from "@whosejam/sd-core";
+import {
+  Animate,
+  Group,
+  Line,
+  Rect,
+  animate,
+  color,
+  batch,
+  signal,
+} from "@whosejam/sd-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Window } from "@/animate/window";
@@ -59,6 +68,11 @@ const attribute = (
 ) =>
   Number(
     node.getRootRenderNode().element().getAttribute(key) ??
+      node
+        .getRootRenderNode()
+        .element()
+        .querySelector("text")
+        ?.getAttribute(key) ??
       (key === "opacity" ? 1 : 0),
   );
 
@@ -720,20 +734,20 @@ describe("shared structural authoring", () => {
     draw(300);
     const list = Animate.currentActionList;
     for (const key of ["x1", "y1", "x2", "y2"]) {
-      expect(list.actionsMap.get(line.node)[key][0].r).toBe(0);
+      expect(list.actionsMap.get(line.body)[key][0].r).toBe(0);
     }
     list.firstTick();
     list.tick(1000);
     for (const elapsed of [25, 50, 75, 100]) {
       list.tick(1000 + elapsed);
-      expect(attribute(line.node, "x1")).toBe(300);
-      expect(attribute(line.node, "x2")).toBe(400);
+      expect(attribute(line.body, "x1")).toBe(300);
+      expect(attribute(line.body, "x2")).toBe(400);
     }
-    expect(line.node.duration()).toBe(0);
+    expect(line.body.duration()).toBe(0);
     list.forceToFinish();
     list.rollback().forceToFinish();
     list.replay().forceToFinish();
-    expect(attribute(line.node, "x1")).toBe(300);
+    expect(attribute(line.body, "x1")).toBe(300);
   });
 
   it("restores caller timing after array content initialization", () => {
@@ -1221,11 +1235,11 @@ it("normalizes scalar text scale and accepts modern line options without flippin
   const text = new pmake.Text({ text: "abc", scale: 0.5 });
   expect(text.node.getScale()).toEqual([0.5, 0.5]);
   const modern = new pmake.Line({ x1: 10, y1: 20, x2: 50, y2: 60 });
-  expect(modern.node.getSourcePoint()).toEqual([10, 20]);
-  expect(modern.node.getTargetPoint()).toEqual([50, 60]);
+  expect(modern.body.getSourcePoint()).toEqual([10, 20]);
+  expect(modern.body.getTargetPoint()).toEqual([50, 60]);
   const legacy = new pmake.Line().source(10, 20).target(50, 60);
-  expect(legacy.node.getSourcePoint()).toEqual([10, -20]);
-  expect(legacy.node.getTargetPoint()).toEqual([50, -60]);
+  expect(legacy.body.getSourcePoint()).toEqual([10, -20]);
+  expect(legacy.body.getTargetPoint()).toEqual([50, -60]);
 });
 
 it("interpolates resolved composite pivots and restores them through reverse playback", () => {
@@ -1252,4 +1266,299 @@ it("interpolates resolved composite pivots and restores them through reverse pla
   expect(element.getAttribute("transform")).toBe(initial);
   list.replay().forceToFinish();
   expect(element.getAttribute("transform")).toBe(final);
+});
+
+it("uses primary line geometry for bounds while named content follows source timing", () => {
+  const line = new pmake.Line().source(0, 0).target(100, 0);
+  const marker = new pmake.Circle().r(30);
+  line.childAs("marker", marker, (parent, child) =>
+    child.center(parent.source()),
+  );
+  expect(line.child("marker")).toBe(marker);
+  expect(line.node.getLocalBox()).toMatchObject({ width: 100, height: 0 });
+  expect(line.node.getRenderBounds()!.height).toBeGreaterThan(50);
+  stage();
+  line.startAnimate({ duration: 100 }).source(50, 20).endAnimate();
+  const actions = Animate.currentActionList.actionsMap.get(
+    marker.node,
+  ).translate;
+  expect(actions.every((action) => action.r === 100)).toBe(true);
+  Animate.forceToFinish();
+  expect(marker.center()).toEqual(line.source());
+  const endpoint = marker.node
+    .getRootRenderNode()
+    .element()
+    .getAttribute("transform");
+  Animate.currentActionList.rollback().forceToFinish();
+  Animate.currentActionList.replay().forceToFinish();
+  expect(
+    marker.node.getRootRenderNode().element().getAttribute("transform"),
+  ).toBe(endpoint);
+});
+
+it("keeps auxiliary cell content separate from scalar content, follows sort, and releases bindings on erase", () => {
+  const array = new pmake.Array().push(3).push(1);
+  const cell = array.element(0);
+  const scalar = cell.cell.content;
+  const connector = new pmake.Line();
+  cell.childAs("connector", connector, (parent, child) =>
+    child.source(parent.pos("cx", "my")).target(500, 100),
+  );
+  expect(cell.width()).toBe(40);
+  expect(cell.cell.content).toBe(scalar);
+  stage();
+  array
+    .startAnimate({ duration: 100 })
+    .sort((left, right) => left.intValue() - right.intValue())
+    .endAnimate();
+  expect(array.element(1)).toBe(cell);
+  expect(array.element(1).child("connector")).toBe(connector);
+  expect(connector.source()).toEqual(cell.pos("cx", "my"));
+  Animate.forceToFinish();
+  array.erase(1);
+  expect(cell.child("connector")).toBeUndefined();
+  const source = connector.source();
+  cell.body.setWidth(100);
+  expect(connector.source()).toEqual(source);
+});
+
+it("does not change the array order when a sort comparator throws", () => {
+  const array = new ArrayView({ values: [3, 2, 1] });
+  const original = [0, 1, 2].map((index) => array.getCell(index));
+  expect(() =>
+    array.sort(() => {
+      throw new Error("bad comparator");
+    }),
+  ).toThrow("bad comparator");
+  expect([0, 1, 2].map((index) => array.getCell(index))).toEqual(original);
+});
+
+it("keeps facade group insertion at the authoring boundary without changing raw core groups", () => {
+  const canvas = pmake.svg();
+  expect(pmake.svg()).toBe(canvas);
+  const circle = new pmake.Circle();
+  const rectangle = new pmake.Rect();
+  const native = new Rect({ width: 10, height: 10 });
+  canvas.appendChild(rectangle).append(circle).insertBefore(native, circle);
+  expect(circle.node.getParent()).toBe(canvas);
+  expect(native.getParent()).toBe(canvas);
+  stage();
+  const elements = [...canvas.getRootRenderNode().element().children];
+  expect(elements).toEqual([
+    rectangle.node.getRootRenderNode().element(),
+    native.getRootRenderNode().element(),
+    circle.node.getRootRenderNode().element(),
+  ]);
+  expect(Object.hasOwn(Root.group, "appendChild")).toBe(false);
+});
+
+it("supports historical group subclasses initialized from facade children", () => {
+  class TextBox extends pmake.Group {
+    constructor() {
+      super([new pmake.Rect(), new pmake.Circle()]);
+    }
+  }
+  const group = new TextBox();
+  pmake.svg().appendChild(group);
+  stage();
+  expect(group.getRootRenderNode().element().children).toHaveLength(2);
+  expect(group.getRenderBounds()!.width).toBeGreaterThan(0);
+});
+
+it("uses an explicit layout box without letting overflowing children resize it", () => {
+  const group = new pmake.Group({
+    targetNode: Root.group,
+    layoutBox: { x: 0, y: -40, width: 40, height: 40 },
+  });
+  new pmake.Rect(group).width(500).height(300);
+  expect(group.box()).toEqual({ x: 0, y: 0, width: 40, height: 40 });
+  const aggregate = new pmake.Group({ targetNode: Root.group });
+  new pmake.Rect(aggregate).width(500).height(300);
+  expect(aggregate.width()).toBe(500);
+  expect(() =>
+    group.setLayoutBox({ x: 0, y: 0, width: -1, height: 40 }),
+  ).toThrow();
+});
+
+it("updates a TextBox through shared geometry dependencies and source timing", () => {
+  const group = new pmake.Group({
+    targetNode: Root.group,
+    layoutBox: { x: 0, y: -40, width: 40, height: 40 },
+  });
+  const rect = new pmake.Rect(group).width(100).height(100);
+  const text = new pmake.Text(group).text("Hello");
+  group.effect("layout", () => {
+    rect.box(group.box());
+    text.center(group.center());
+  });
+  expect(rect.box()).toEqual(group.box());
+  expect(text.center()).toEqual(group.center());
+  stage();
+  group
+    .startAnimate({ duration: 100, easing: (time) => time })
+    .x(100)
+    .y(100)
+    .endAnimate();
+  expect(text.center()).toEqual(group.center());
+  expect(rect.box()).toEqual(group.box());
+  const list = Animate.currentActionList;
+  list.firstTick();
+  list.tick(1000);
+  list.tick(1050);
+  expect(
+    group.getRootRenderNode().element().getAttribute("transform"),
+  ).toContain("50");
+  list.forceToFinish();
+  list.rollback().forceToFinish();
+  list.replay().forceToFinish();
+  expect(text.center()).toEqual(group.center());
+  group.width(80);
+  expect(rect.width()).toBe(80);
+  expect(text.center()).toEqual(group.center());
+  group.remove();
+  group.width(120);
+  expect(rect.width()).toBe(80);
+});
+
+it("recenters changing text and replaces named effects without retaining old dependencies", () => {
+  const text = new pmake.Text(Root.group).text("9");
+  const source = new pmake.Rect(Root.group).x(300).y(100);
+  let calls = 0;
+  text.effect("layout", () => {
+    calls++;
+    text.center(source.center());
+  });
+  expect(text.center()).toEqual(source.center());
+  text.text("11");
+  expect(text.center()).toEqual(source.center());
+  text.fontSize(40);
+  expect(text.center()).toEqual(source.center());
+  text.effect("layout", () => text.center([100, 100]));
+  const previous = calls;
+  source.x(500);
+  expect(calls).toBe(previous);
+  expect(text.center()).toEqual([100, 100]);
+  text.remove();
+  source.x(600);
+  expect(calls).toBe(previous);
+});
+
+it("shares generic reactive state, follows dynamic geometry dependencies, and detects mixed timings", () => {
+  const first = new pmake.Rect(Root.group).width(10);
+  const second = new pmake.Rect(Root.group).width(20);
+  const target = new pmake.Rect(Root.group);
+  const selected = signal(true);
+  target.effect("position", () =>
+    target.x((selected.value ? first : second).width()),
+  );
+  expect(target.x()).toBe(10);
+  selected.value = false;
+  expect(target.x()).toBe(20);
+  first.width(50);
+  expect(target.x()).toBe(20);
+  second.width(40);
+  expect(target.x()).toBe(40);
+  target.effect("position", () => target.x(first.width() + second.width()));
+  stage();
+  expect(() =>
+    batch(() => {
+      first.startAnimate(100).width(60).endAnimate();
+      second.startAnimate(300).width(70).endAnimate();
+    }),
+  ).toThrow(/timing|conflict/i);
+  target.remove();
+});
+
+it("allows explicitly timed derived setters in an outer animation scope", () => {
+  const source = signal(0);
+  const target = new pmake.Rect(Root.group);
+  target.effect("position", () =>
+    target.startAnimate(100).x(source.value).endAnimate(),
+  );
+  stage();
+  animate({ duration: 300 }, () => {
+    source.value = 50;
+  });
+  const actions = Animate.currentActionList.actionsMap.get(
+    target.node,
+  ).translate;
+  expect(actions).toHaveLength(1);
+  expect(actions[0].r - actions[0].l).toBe(100);
+  expect(target.x()).toBe(50);
+  target.remove();
+});
+
+it("keeps morph glyphs under the text presentation transform and inherits opacity once", () => {
+  const text = new pmake.Text(Root.group)
+    .text("9")
+    .center([300, 200])
+    .opacity(0);
+  stage();
+  text
+    .startAnimate({ duration: 100, easing: (time) => time })
+    .text("11")
+    .opacity(1)
+    .dx(100)
+    .endAnimate();
+  const root = text.node.getRootRenderNode().element();
+  const list = Animate.currentActionList;
+  list.firstTick();
+  list.tick(1000);
+  list.tick(1050);
+  expect(root.tagName.toLowerCase()).toBe("g");
+  const morph = root.querySelector("g");
+  expect(morph).not.toBeNull();
+  expect(Number(morph?.getAttribute("opacity") ?? 1)).toBe(1);
+  expect(root.getAttribute("opacity")).toBe("0.5");
+  const midpoint = root.getAttribute("transform");
+  expect(midpoint).toContain("345");
+  list.forceToFinish();
+  const endpoint = root.getAttribute("transform");
+  list.rollback().forceToFinish();
+  expect(root.getAttribute("opacity")).toBe("0");
+  list.replay().forceToFinish();
+  expect(root.getAttribute("transform")).toBe(endpoint);
+  expect(Number(root.getAttribute("opacity") ?? 1)).toBe(1);
+});
+
+it("seeds new cell opacity before an animated insertion instead of coalescing setup into the fade", () => {
+  const array = new ArrayView();
+  stage();
+  animate({ duration: 100, easing: (time) => time }, () => array.push("new"));
+  const cell = array.getCell(0);
+  const list = Animate.currentActionList;
+  list.firstTick();
+  list.tick(1000);
+  expect(attribute(cell.group, "opacity")).toBe(0);
+  list.tick(1050);
+  expect(attribute(cell.group, "opacity")).toBeCloseTo(0.5);
+  list.forceToFinish();
+  expect(attribute(cell.group, "opacity")).toBe(1);
+});
+
+it("lets composites declare the same explicit layout viewport as standalone groups", () => {
+  const composite = new CompositeView(
+    new Rect({ width: 200, height: 100 }),
+    Root.group,
+  );
+  composite.group.setLayoutBox({ x: 10, y: 20, width: 80, height: 40 });
+  expect(composite.group.getLocalBox()).toEqual({
+    x: 10,
+    y: 20,
+    width: 80,
+    height: 40,
+  });
+  expect(composite.group.getLayoutBox()).toEqual(composite.group.getLocalBox());
+});
+
+it("refreshes aggregate geometry dependencies when a child is removed", () => {
+  const group = new pmake.Group({ targetNode: Root.group });
+  const first = new pmake.Rect(group).width(40).height(40);
+  const overflow = new pmake.Rect(group).width(200).height(40);
+  const follower = new pmake.Rect(Root.group);
+  follower.effect("position", () => follower.x(group.width()));
+  expect(follower.x()).toBe(200);
+  overflow.remove();
+  expect(follower.x()).toBe(first.width());
+  follower.remove();
 });

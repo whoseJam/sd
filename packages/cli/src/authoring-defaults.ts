@@ -4,6 +4,9 @@ import path from "node:path";
 export interface AuthoringConfiguration {
   profile: string;
   defaults: {
+    group: {
+      layoutBox: { x: number; y: number; width: number; height: number } | null;
+    };
     coordinate: {
       width: number;
       height: number;
@@ -52,6 +55,21 @@ export function readAuthoringDefaults(
     typeof coordinate.arrows !== "boolean"
   )
     throw new Error(`Invalid authoring defaults for ${snapshot}/${source}`);
+  const group = defaults.group;
+  if (
+    !group ||
+    (group.layoutBox !== null &&
+      (!group.layoutBox ||
+        ![
+          group.layoutBox.x,
+          group.layoutBox.y,
+          group.layoutBox.width,
+          group.layoutBox.height,
+        ].every(Number.isFinite) ||
+        group.layoutBox.width <= 0 ||
+        group.layoutBox.height <= 0))
+  )
+    throw new Error(`Invalid group defaults for ${snapshot}/${source}`);
   return { profile, defaults };
 }
 export function authoringScript(configuration: AuthoringConfiguration): string {

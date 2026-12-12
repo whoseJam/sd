@@ -81,6 +81,20 @@ describe("historical migration inventory", () => {
       "work/FFT/FFT概述/多项式与函数.js",
     );
     expect(first.defaults.coordinate.viewBox).toEqual([0, 0, 5, 5]);
+    expect(first.defaults.group.layoutBox).toEqual({
+      x: 0,
+      y: -40,
+      width: 40,
+      height: 40,
+    });
+    expect(
+      readAuthoringDefaults(archive, "transition", "unit/Group.ts").defaults
+        .group.layoutBox,
+    ).toEqual(first.defaults.group.layoutBox);
+    expect(
+      readAuthoringDefaults(archive, "v3", "unit/Group.ts").defaults.group
+        .layoutBox,
+    ).toBeNull();
     expect(second.defaults.coordinate.viewBox).toEqual([0, 0, 10, 10]);
     expect(mixed.profile).toBe(first.profile);
     expect(authoringScript(first)).toContain("sd.pmake.withDefaults");

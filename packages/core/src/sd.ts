@@ -1,7 +1,7 @@
 import { init } from "@/interact/init";
 init();
 export { Action } from "@/animate/action";
-export { animate } from "@/animate/scope";
+export { animate, animateDerived } from "@/animate/scope";
 export type { AnimationOptions } from "@/animate/scope";
 export {
   reactive,

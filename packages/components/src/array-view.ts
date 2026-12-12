@@ -8,6 +8,7 @@ import {
   svg,
 } from "@whosejam/sd-core";
 
+import { CompositeView } from "./composite-view.js";
 import { contentOwners as ownedContents } from "./content-ownership.js";
 
 export type CellValue = string | number | SDNode | null;
@@ -19,6 +20,7 @@ export interface ArrayCell {
   readonly id: number;
   readonly group: Group;
   readonly box: Rect;
+  readonly frame: CompositeView;
   readonly label: Text | undefined;
   readonly content: SDNode | undefined;
 }
@@ -305,13 +307,7 @@ export class ArrayView {
       throw new RangeError(`Array insertion index out of range: ${index}`);
     this.validateContent(value);
     const palette = color();
-    const group = new Group({ targetNode: this.group, opacity: 0 });
-    group
-      .getRootRenderNode()
-      .element()
-      .setAttribute("data-sd-cell", String(cellIdentity + 1));
     const box = new Rect({
-      targetNode: group,
       width: this.width,
       height: this.height,
       y: this.y,
@@ -319,12 +315,19 @@ export class ArrayView {
       stroke: palette.steelBlue,
       strokeWidth: 2,
     });
+    const frame = new CompositeView(box, this.group, { opacity: 0 });
+    const group = frame.group;
+    group
+      .getRootRenderNode()
+      .element()
+      .setAttribute("data-sd-cell", String(cellIdentity + 1));
     const entry: Entry = {
       id: ++cellIdentity,
       value,
       fontSize: 20,
       group,
       box,
+      frame,
       content:
         value instanceof SDNode
           ? value
@@ -562,6 +565,13 @@ export class ArrayView {
     return this;
   }
 
+  sort(compare: (left: ArrayCell, right: ArrayCell) => number): this {
+    const ordered = [...this.entries].sort(compare);
+    this.entries = ordered;
+    this.relayout();
+    return this;
+  }
+
   swap(first: number, second: number): this {
     const left = this.entry(first);
     const right = this.entry(second);
@@ -579,7 +589,7 @@ export class ArrayView {
     entry.disposeContent?.();
     if (entry.content) ownedContents.delete(entry.content);
     cellOwners.delete(entry);
-    entry.group.exit();
+    entry.frame.remove();
     this.relayout();
     return this;
   }
@@ -590,6 +600,7 @@ export class ArrayView {
     this.layoutDepth = 0;
     for (const entry of this.entries) {
       cellOwners.delete(entry);
+      entry.frame.dispose();
       entry.disposeContent?.();
       if (entry.content) ownedContents.delete(entry.content);
     }

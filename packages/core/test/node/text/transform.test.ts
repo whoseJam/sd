@@ -102,7 +102,10 @@ function invokeMorph(
   targetSubs: ReturnType<typeof subtext>[],
   textOpacity = 1,
 ) {
-  const text = { getOpacity: () => textOpacity };
+  const text = {
+    getOpacity: () => textOpacity,
+    getRootRenderNode: () => undefined,
+  };
   const fn = transformPostProcess(text as never, {} as never);
   fn.call(
     { timingFunction: () => 0 } as never,
@@ -268,3 +271,31 @@ it.each(["enter", "exit"])(
     ).toMatchObject({ from: entering ? 0 : 1, to: entering ? 1 : 0 });
   },
 );
+
+it("inherits opacity from an owned presentation layer without multiplying it twice", () => {
+  vi.mocked(getPaths)
+    .mockReturnValueOnce([pathView("M0,0L10,0")] as never)
+    .mockReturnValueOnce([pathView("M0,0L10,5")] as never);
+  mockAttrs(
+    [styleEntry("#ff0000", "none")],
+    [styleEntry("#ff0000", "none")],
+    0.2,
+    0.8,
+  );
+  const layer = {};
+  const text = { getOpacity: () => 0.8, getRootRenderNode: () => layer };
+  transformPostProcess(text as never, layer as never).call(
+    { timingFunction: () => 0 } as never,
+    0,
+    1,
+    [subtext([0])] as never,
+    [subtext([0])] as never,
+  );
+  expect(createdGroups[0].attrs.get("opacity")).toBe(1);
+  expect(
+    pushedActions.some(
+      (action) =>
+        action.entity === createdGroups[0] && action.key === "opacity",
+    ),
+  ).toBe(false);
+});

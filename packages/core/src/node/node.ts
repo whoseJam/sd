@@ -84,6 +84,13 @@ export abstract class SDNode {
     transformOrigin: ["50%", "50%"],
   };
   private listeners: { [key: string]: Array<AttributeListener> };
+  private static authoringListeners = new Set<() => void>();
+  static observeAuthoring(listener: () => void): () => void {
+    this.authoringListeners.add(listener);
+    return () => {
+      this.authoringListeners.delete(listener);
+    };
+  }
   static NODE_ID = 0;
   constructor() {
     this.nodeId = ++SDNode.NODE_ID;
@@ -102,6 +109,20 @@ export abstract class SDNode {
   /** Called by Group and Filter when adopting or releasing this node. */
   setParent(parent: Group | Filter | undefined): void {
     this.parent = parent;
+    if (SDNode.authoringListeners.size)
+      withAnimationTimings(
+        [
+          {
+            delay: this.delay(),
+            duration: this.duration(),
+            easing: T.toEasingFunction(this.getTimingFunction()),
+          },
+        ],
+        () =>
+          batch(() => {
+            for (const listener of SDNode.authoringListeners) listener();
+          }),
+      );
   }
 
   getAttributes(): SDNodeAttributes {
@@ -263,7 +284,7 @@ export abstract class SDNode {
   remove(): this {
     this.getRootRenderNode().remove();
     this.parent?.untrackChild(this);
-    this.parent = undefined;
+    this.setParent(undefined);
     return this;
   }
 
@@ -743,13 +764,14 @@ export abstract class SDNode {
         ),
       );
     } else if (object) this.renderAttribute(object, key, vn);
-    if (this.listeners[key]?.length)
+    if (this.listeners[key]?.length || SDNode.authoringListeners.size)
       withAnimationTimings(
         [{ delay, duration, easing: T.toEasingFunction(timing) }],
         () =>
-          batch(() =>
-            this.listeners[key].forEach((listener) => listener(vn, vo)),
-          ),
+          batch(() => {
+            for (const listener of this.listeners[key] ?? []) listener(vn, vo);
+            for (const listener of SDNode.authoringListeners) listener();
+          }),
       );
     return this;
   }

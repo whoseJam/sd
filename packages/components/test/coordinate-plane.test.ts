@@ -50,6 +50,11 @@ const attribute = (
 ) =>
   Number(
     node.getRootRenderNode().element().getAttribute(key) ??
+      node
+        .getRootRenderNode()
+        .element()
+        .querySelector("text")
+        ?.getAttribute(key) ??
       (key === "opacity" ? 1 : 0),
   );
 
@@ -234,13 +239,13 @@ it("refreshes closed-over curve data and uses the existing directional path eras
   list.tick(1000);
   list.tick(1050);
   expect(
-    line.node.getRootRenderNode().element().getAttribute("stroke-dasharray"),
+    line.body.getRootRenderNode().element().getAttribute("stroke-dasharray"),
   ).toBe("50 100");
-  expect(attribute(line.node, "stroke-dashoffset")).toBe(-50);
+  expect(attribute(line.body, "stroke-dashoffset")).toBe(-50);
   list.forceToFinish();
   list.rollback().forceToFinish();
   list.replay().forceToFinish();
-  expect(attribute(line.node, "stroke-dashoffset")).toBe(-100);
+  expect(attribute(line.body, "stroke-dashoffset")).toBe(-100);
 });
 it("releases curve ownership before transfer and detaches removed historical curve handles", () => {
   const plane = new CoordinatePlane();

@@ -18,6 +18,7 @@ import {
   transformProcess,
   transformPostProcess,
 } from "@/node/text/text-engine/transform";
+import { RenderNode } from "@/renderer/render-node";
 import { Color as C } from "@/utility/color";
 
 import type { TransformOrigin } from "../node";
@@ -31,6 +32,28 @@ export type TextAttributes = BaseTextAttributes & {
 
 export class Text extends BaseText {
   declare attributes: TextAttributes;
+  private presentation: RenderNode;
+
+  override getRootRenderNode(): RenderNode {
+    return this.presentation ?? super.getRootRenderNode();
+  }
+
+  override renderAttribute(renderer: RenderNode, key: string, value: unknown) {
+    const presentationKeys = [
+      "translate",
+      "scale",
+      "rotate",
+      "transformOrigin",
+      "opacity",
+    ];
+    super.renderAttribute(
+      presentationKeys.includes(key) && this.presentation
+        ? this.presentation
+        : renderer,
+      key,
+      value,
+    );
+  }
 
   constructor(args?: {
     targetNode?: Group;
@@ -95,12 +118,18 @@ export class Text extends BaseText {
       html: parseToHTML(styles, text),
     };
 
+    this.presentation = RenderNode.createRenderNodeWithoutAction(
+      this,
+      undefined,
+      "g",
+    );
     this.renderer = this.createSVGNode("text", {
       fontWeight: args?.fontWeight,
       filter: Filter.toURLString(args?.filter),
       "text-anchor": "start",
       "dominant-baseline": "text-before-edge",
     });
+    this.presentation.__append(this.renderer);
     // Match opentype layout: don't collapse consecutive whitespace.
     (this.renderer.element() as SVGElement).style.whiteSpace = "pre";
     this.refreshY();
@@ -181,7 +210,7 @@ export class Text extends BaseText {
       { text: this.attributes.text, styles: this.attributes.subtextStyles },
       { text },
       transformProcess(mapping),
-      transformPostProcess(this, this.parent.getRootRenderNode()),
+      transformPostProcess(this, this.getRootRenderNode()),
       "transform",
     );
     const html = parseToHTML(styles, text);
@@ -245,7 +274,7 @@ export class Text extends BaseText {
       { text: this.attributes.text },
       { text: this.attributes.text },
       transformProcess([]),
-      transformPostProcess(this, this.parent.getRootRenderNode()),
+      transformPostProcess(this, this.getRootRenderNode()),
       "*",
     );
     const html = parseToHTML(styles, this.attributes.text);
@@ -330,7 +359,7 @@ export class Text extends BaseText {
       { text: this.attributes.text },
       { text: this.attributes.text },
       transformProcess([]),
-      transformPostProcess(this, this.parent.getRootRenderNode()),
+      transformPostProcess(this, this.getRootRenderNode()),
       "*",
     );
     const html = parseToHTML(newStyles, this.attributes.text);

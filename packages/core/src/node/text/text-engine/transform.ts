@@ -62,12 +62,12 @@ export function transformPostProcess(text: BaseText, targetLayer: RenderNode) {
         r,
       );
       const group = RenderNode.createRenderNodeWithTime(targetLayer, l, l, "g");
-      // Morph group is a sibling of <text>, not a child — so it doesn't inherit the Text's
-      // opacity for free. Mirror it onto the group, plus an action if it animates in [l, r].
+      // External morph layers must mirror opacity; owned layers inherit it.
+      const inheritsPresentation = targetLayer === text.getRootRenderNode();
       const opacityAtL = A.getAttribute(text, "opacity", l, text.getOpacity());
       const opacityAtR = A.getAttribute(text, "opacity", r, text.getOpacity());
-      group.setAttribute("opacity", opacityAtL);
-      if (opacityAtL !== opacityAtR) {
+      group.setAttribute("opacity", inheritsPresentation ? 1 : opacityAtL);
+      if (!inheritsPresentation && opacityAtL !== opacityAtR) {
         pushAction({
           entity: group,
           key: "opacity",
