@@ -12,6 +12,9 @@ export type {
 export { ArrayPointer, ArrayBrace } from "./array-annotations.js";
 export { CoordinatePlane } from "./coordinate-plane.js";
 export { LabelView } from "./label-view.js";
+export type { LabelSource } from "./label-view.js";
+export { PresentationDrag } from "./presentation-drag.js";
+export { CompositeView } from "./composite-view.js";
 export { Focus } from "./focus.js";
 
 export * as pmake from "./pmake.js";

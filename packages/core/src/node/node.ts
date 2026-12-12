@@ -22,6 +22,7 @@ import {
   aabbCorners,
   aabbFromCorners,
   inverseTransformPoint,
+  originPointIn,
   composeTransform,
   transformPoint,
 } from "@/math/aabb";
@@ -162,7 +163,16 @@ export abstract class SDNode {
     const restore = this.captureAnimationTiming();
     this.startAnimate({ delay: this.delay(), duration: 0 });
     try {
-      const result: unknown = changes(this);
+      const result: unknown = withAnimationTimings(
+        [
+          {
+            delay: this.delay(),
+            duration: 0,
+            easing: this.getTimingFunction(),
+          },
+        ],
+        () => changes(this),
+      );
       if (
         result &&
         typeof result === "object" &&
@@ -384,6 +394,22 @@ export abstract class SDNode {
       node = node.parent;
     }
     return aabbFromCorners(corners);
+  }
+
+  getParentAABB(): AABB {
+    const box = this.getLocalBox();
+    const transform = composeTransform(box, this.attributes);
+    return aabbFromCorners(
+      aabbCorners(box).map((point) => transformPoint(point, transform)),
+    );
+  }
+  getTransformOriginPoint(
+    origin = this.attributes.transformOrigin,
+  ): [number, number] {
+    return originPointIn(this.getLocalBox(), origin);
+  }
+  getRenderBounds(): AABB | undefined {
+    return this.getOpacity() === 0 ? undefined : this.getWorldAABB();
   }
 
   worldToLocal(p: [number, number]): [number, number] {

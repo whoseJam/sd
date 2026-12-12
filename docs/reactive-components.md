@@ -133,3 +133,27 @@ sd.animate({ duration: 500 }, () => array.swapContents(0, 1));
 历史入口保留 `array.value(i)` 返回内容对象的语义，`text(i)` 读取文字，`intValue(i)` 读取向下取整的数值；空单元的 intValue 为 0。`element(i).drop()` 与 `valueFromExist` 调用上述同一套内容所有权和动作时间线。点击绑定到单元组，文字不再阻断点击；重复获取单元包装对象仍共享同一点击绑定，onClick(null) 解除绑定，回看旧帧时拒绝修改。
 
 `LabelView` 复用 AsideLayout 的 12 种位置，统一使用数学坐标，支持文字或显式 Math 内容。历史 Label 把 `$...$` 映射成 Math；历史 Pointer 的 t / b 表示指向上 / 下，分别位于数组下 / 上，不能直接当作所在的上下侧。
+
+## 组合形状与布局绑定
+
+用户确认矩形、圆等形状组件采用共用组合结构。`CompositeView(body, targetGroup)` 创建外层 group，body 是决定组件边界的主图元，子内容通过 `addContent(key, node, layout)` 加入。外层 group 的移动、缩放、旋转和透明度作用于整体，主图元的尺寸与样式仍由 body 设置；子内容不会撑大布局边界。`getRenderBounds()` 独立收集可见子内容，自动取景不会因此裁掉伸出主图元的文字或图形。
+
+组合 group 的变换原点采用固定局部坐标，默认 `[0, 0]`；历史形状入口初始化为主图元中心。`setTransformOrigin` 的命名或百分比位置在设置时解析为固定坐标，不跟随子内容变化。变换矩阵在主图元坐标系执行，溢出子内容不会改变旋转或缩放的原点。旧形状的 `rotate` 按屏幕方向转换，后期 `setRotate` 保持数学坐标方向。
+
+```ts
+const body = new sd.Rect({ width: 100, height: 60 });
+const component = new sd.CompositeView(body);
+const label = new sd.Text({ text: "A" });
+component.addContent("label", label, () =>
+  label.setCenter(body.getLocalCenterX(), body.getLocalCenterY()),
+);
+sd.animate({ duration: 300 }, () => body.setWidth(200));
+```
+
+布局回调只应更新子内容，不能反过来修改来源。首次加入时在区间起点设置布局，再淡入；后续来源属性修改继承其时序。替换或移除内容会解除旧绑定；与 ArrayView 共用所有权检查，同一图元不能同时属于单元和组合组件。移除子内容的 authoring state 不随回退恢复，画面通过既有 Action 历史恢复。直接修改独立移出的对象前，应先显式解除原所有权。
+
+历史 `pmake.Rect` / `pmake.Circle` 的 `node` 是整体 group，`body` 是实际核心图元；`childAs`、命名 `child` 与 `eraseChild` 使用共用组合模型。旧链式坐标使用向下的 y；后期对象参数和 `setX` / `setY` 保留数学坐标，转换发生在显式创作边界。数字 `startAnimate(duration)` 和 `startAnimate(start, end)` 正确记录时长；连续区间在同一编排帧内顺接，下一帧游标归零，未包裹的赋值仍然瞬时发生。新 API 继续使用明确的 timing options。
+
+`LabelView.setSource` 可以换目标并解除旧来源订阅。历史 Label 作为独立标注，外层透明度跟随来源及其祖先，标注自身 opacity 独立相乘，因此换目标不会遗留在原目标的父组中。
+
+`PresentationDrag` 提供 SVG 指针拖动，通过父坐标系的 screen CTM 转换位移，保留已有作者 transform。它是查看时的呈现偏移，不改变编排变量或 Action 时间线；显式 dispose 清除偏移和事件。历史 `drag(true)`、`drag()` 与约束回调使用它，旧帧和动画执行期间拒绝开始拖动。拖动不等同于动画编辑或可回退的数据修改。

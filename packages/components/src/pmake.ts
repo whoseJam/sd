@@ -7,9 +7,11 @@ import type { ArrayCell } from "./array-view.js";
 import { ArrayPointer, ArrayBrace } from "./array-annotations.js";
 import { ArrayView } from "./array-view.js";
 import { ArrowHead } from "./arrow-head.js";
+import { CompositeView } from "./composite-view.js";
 import { CoordinatePlane } from "./coordinate-plane.js";
 import { Focus as FocusView } from "./focus.js";
 import { LabelView } from "./label-view.js";
+import { PresentationDrag } from "./presentation-drag.js";
 
 export {
   color,
@@ -33,14 +35,18 @@ type HistoricalValue =
   | undefined;
 const contentViews = new WeakMap<core.SDNode, Authoring>();
 const clickDisposers = new WeakMap<core.SDNode, () => void>();
+const dragControllers = new WeakMap<core.SDNode, PresentationDrag>();
 
 abstract class Authoring {
   protected timing?: AnimationOptions;
   private delay = 0;
   private lastEnd = 0;
+  protected composite?: CompositeView;
+  private timingFrame = core.Window.CURRENT_FRAME;
   protected disposers: (() => void)[] = [];
   constructor() {
     this.disposers.push(() => clickDisposers.get(this.interactionNode())?.());
+    this.disposers.push(() => this.clearDrag());
   }
   abstract readonly node: SDNode;
   mathBounds(): Bounds {
@@ -60,20 +66,80 @@ abstract class Authoring {
       );
     } else action();
   }
+  private checkFrame(): void {
+    if (this.timingFrame === core.Window.CURRENT_FRAME) return;
+    this.timingFrame = core.Window.CURRENT_FRAME;
+    this.delay = 0;
+    this.lastEnd = 0;
+    this.timing = undefined;
+  }
   protected move(x: number, y: number): void {
     const current = this.bounds();
     const [offsetX, offsetY] = this.node.getAttributes().translate;
-    this.node.setTranslate(offsetX + x - current.x, offsetY - y + current.y);
+    const parent = this.node.getParent();
+    const delta: [number, number] = [x - current.x, current.y - y];
+    const origin = parent?.worldToLocal([0, 0]) ?? [0, 0];
+    const destination = parent?.worldToLocal(delta) ?? delta;
+    this.node.setTranslate(
+      offsetX + destination[0] - origin[0],
+      offsetY + destination[1] - origin[1],
+    );
   }
-  startAnimate(options: AnimationOptions = {}): this {
-    this.timing = { duration: 300, ...options };
+  width(): number;
+  width(value: number): this;
+  width(value?: number): number | this {
+    const width = this.mathBounds().width;
+    if (value === undefined) return width;
+    if (!width) throw new RangeError("Cannot resize zero-width content");
+    const scale = this.node.getAttributes().scale;
+    this.change(() => this.node.setScale((scale[0] * value) / width, scale[1]));
+    return this;
+  }
+  height(): number;
+  height(value: number): this;
+  height(value?: number): number | this {
+    const height = this.mathBounds().height;
+    if (value === undefined) return height;
+    if (!height) throw new RangeError("Cannot resize zero-height content");
+    const scale = this.node.getAttributes().scale;
+    this.change(() =>
+      this.node.setScale(scale[0], (scale[1] * value) / height),
+    );
+    return this;
+  }
+  startAnimate(options?: AnimationOptions | number, end?: number): this {
+    this.checkFrame();
+    const timing =
+      typeof options === "number"
+        ? end === undefined
+          ? { duration: options }
+          : { delay: options, duration: end - options }
+        : { ...options, duration: options?.duration ?? 300 };
+    if (
+      !Number.isFinite(timing.duration) ||
+      timing.duration! < 0 ||
+      (timing.delay !== undefined &&
+        (!Number.isFinite(timing.delay) || timing.delay < 0))
+    )
+      throw new RangeError(
+        "Animation interval must be finite and non-negative",
+      );
+    this.timing = timing;
+    if (typeof options === "number" && end !== undefined) this.delay = 0;
     return this;
   }
   endAnimate(): this {
+    this.checkFrame();
+    if (this.timing) {
+      this.delay += (this.timing.delay ?? 0) + (this.timing.duration ?? 300);
+      this.lastEnd = this.delay;
+    }
     this.timing = undefined;
     return this;
   }
   after(value: number | Authoring): this {
+    this.checkFrame();
+    if (typeof value !== "number") value.checkFrame();
     const delay = typeof value === "number" ? value : value.lastEnd;
     if (!Number.isFinite(delay) || delay < 0)
       throw new RangeError("Animation delay must be non-negative");
@@ -130,6 +196,12 @@ abstract class Authoring {
   dy(value: number): this {
     return this.y(this.y() + value);
   }
+  pos(
+    horizontal: "x" | "cx" | "mx",
+    vertical: "y" | "cy" | "my",
+  ): [number, number] {
+    return [this[horizontal](), this[vertical]()];
+  }
   center(): [number, number];
   center(point: readonly [number, number]): this;
   center(x: number, y: number): this;
@@ -147,6 +219,22 @@ abstract class Authoring {
     this.change(() => this.node.setScale(value));
     return this;
   }
+  setScale(value: number): this {
+    return this.scale(value);
+  }
+  rotate(value: number): this {
+    this.change(() => this.node.setRotate(value));
+    return this;
+  }
+  setRotate(value: number): this {
+    return this.rotate(value);
+  }
+  fadeIn(): this {
+    return this.opacity(1);
+  }
+  fadeOut(): this {
+    return this.opacity(0);
+  }
   opacity(): number;
   opacity(value: number): this;
   opacity(value?: number): number | this {
@@ -156,6 +244,35 @@ abstract class Authoring {
   }
   protected interactionNode(): SDNode {
     return this.node;
+  }
+  private clearDrag(): void {
+    const owner = this.interactionNode();
+    dragControllers.get(owner)?.dispose();
+    dragControllers.delete(owner);
+  }
+  drag(
+    enabled:
+      | boolean
+      | null
+      | ((dx: number, dy: number) => [number, number]) = true,
+  ): this {
+    this.clearDrag();
+    if (!enabled) return this;
+    const controller = new PresentationDrag(this.interactionNode(), {
+      canStart: () =>
+        core.Window.CURRENT_FRAME === core.Window.MAXIMUM_FRAME &&
+        !core.Window.IS_INTERACTING &&
+        core.Animate.finished(),
+      constrain:
+        typeof enabled === "function"
+          ? (dx, dy) => {
+              const delta = enabled(dx, -dy);
+              return [delta[0], -delta[1]];
+            }
+          : undefined,
+    });
+    dragControllers.set(this.interactionNode(), controller);
+    return this;
   }
   onClick(listener: (() => void) | null): this {
     const owner = this.interactionNode();
@@ -182,8 +299,300 @@ abstract class Authoring {
   }
   remove(): this {
     for (const dispose of this.disposers.splice(0)) dispose();
-    this.change(() => this.node.exit());
+    CompositeView.release(this.node);
+    this.change(() =>
+      this.composite ? this.composite.remove() : this.node.exit(),
+    );
     return this;
+  }
+}
+
+abstract class Shape extends Authoring {
+  abstract readonly body: core.Rect | core.Circle;
+  abstract readonly node: core.Group;
+  override rotate(value: number): this {
+    this.change(() => this.node.setRotate(-value));
+    return this;
+  }
+  override setRotate(value: number): this {
+    this.change(() => this.node.setRotate(value));
+    return this;
+  }
+  private children = new Map<string | Authoring, Authoring>();
+  childAs<Child extends Authoring>(
+    child: Child,
+    rule?: (parent: this, child: Child) => void,
+  ): this;
+  childAs<Child extends Authoring>(
+    name: string,
+    child: Child,
+    rule?: (parent: this, child: Child) => void,
+  ): this;
+  childAs<Child extends Authoring>(
+    name: string | Child,
+    content?: Child | ((parent: this, child: Child) => void),
+    rule?: (parent: this, child: Child) => void,
+  ): this {
+    if (!this.composite)
+      throw new TypeError("childAs requires a composite component");
+    const child = typeof name === "string" ? (content as Child) : name;
+    const layout = typeof content === "function" ? content : rule;
+    const key = typeof name === "string" ? name : child;
+    this.change(() =>
+      this.composite!.addContent(
+        typeof key === "string" ? key : child.node,
+        child.node,
+        layout ? () => layout(this, child) : undefined,
+      ),
+    );
+    for (const [existingKey, existing] of this.children)
+      if (existing === child) this.children.delete(existingKey);
+    this.children.set(key, child);
+    return this;
+  }
+  child(name: string): Authoring | undefined {
+    const child = this.children.get(name);
+    return child && this.composite?.getContent(name) === child.node
+      ? child
+      : undefined;
+  }
+  eraseChild(name: string | Authoring): Authoring | undefined {
+    const child = this.children.get(name);
+    if (!child) return;
+    this.change(() =>
+      this.composite!.removeContent(
+        typeof name === "string" ? name : child.node,
+      ),
+    );
+    this.children.delete(name);
+    return child;
+  }
+  onLayout(listener: () => void): () => void {
+    return this.composite!.onLayout(listener);
+  }
+  width(): number;
+  width(value: number): this;
+  width(value?: number): number | this {
+    if (value === undefined) return this.body.getLocalWidth();
+    this.change(() => this.body.setWidth(value));
+    return this;
+  }
+  height(): number;
+  height(value: number): this;
+  height(value?: number): number | this {
+    if (value === undefined) return this.body.getLocalHeight();
+    const top = this.y();
+    this.change(() => {
+      this.body.setHeight(value);
+      if (this.body instanceof core.Rect) this.move(this.x(), top);
+    });
+    return this;
+  }
+  fill(): SDColor;
+  fill(value: SDColor): this;
+  fill(value?: SDColor): SDColor | this {
+    if (value === undefined) return this.body.getFill();
+    this.change(() => this.body.setFill(value));
+    return this;
+  }
+  stroke(): SDColor;
+  stroke(value: SDColor): this;
+  stroke(value?: SDColor): SDColor | this {
+    if (value === undefined) return this.body.getStroke();
+    this.change(() => this.body.setStroke(value));
+    return this;
+  }
+  fillOpacity(): number;
+  fillOpacity(value: number): this;
+  fillOpacity(value?: number): number | this {
+    if (value === undefined) return this.body.getFillOpacity();
+    this.change(() => this.body.setFillOpacity(value));
+    return this;
+  }
+  strokeOpacity(): number;
+  strokeOpacity(value: number): this;
+  strokeOpacity(value?: number): number | this {
+    if (value === undefined) return this.body.getStrokeOpacity();
+    this.change(() => this.body.setStrokeOpacity(value));
+    return this;
+  }
+  strokeWidth(): number;
+  strokeWidth(value: number): this;
+  strokeWidth(value?: number): number | this {
+    if (value === undefined) return this.body.getStrokeWidth();
+    this.change(() => this.body.setStrokeWidth(value));
+    return this;
+  }
+  strokeDashOffset(): number;
+  strokeDashOffset(value: number): this;
+  strokeDashOffset(value?: number): number | this {
+    if (value === undefined) return this.body.getStrokeDashOffset();
+    this.change(() => this.body.setStrokeDashOffset(value));
+    return this;
+  }
+  color(): { fill: SDColor; stroke: SDColor };
+  color(value: core.SDAllColor): this;
+  color(value?: core.SDAllColor): { fill: SDColor; stroke: SDColor } | this {
+    if (value === undefined)
+      return { fill: this.fill(), stroke: this.stroke() };
+    this.change(() => {
+      this.body.setFill(value);
+      if (typeof value === "object" && "fill" in value)
+        this.body.setStroke(value.stroke);
+    });
+    return this;
+  }
+  strokeDashArray(): number[];
+  strokeDashArray(value: string | number | number[]): this;
+  strokeDashArray(value?: string | number | number[]): number[] | this {
+    if (value === undefined) return this.body.getStrokeDashArray();
+    this.change(() => this.body.setStrokeDashArray(value));
+    return this;
+  }
+  setX(value: number): this {
+    this.change(() => this.body.setX(value));
+    return this;
+  }
+  setY(value: number): this {
+    this.change(() => this.body.setY(value));
+    return this;
+  }
+  setCenterX(value: number): this {
+    this.change(() => this.body.setCenterX(value));
+    return this;
+  }
+  setCenterY(value: number): this {
+    this.change(() => this.body.setCenterY(value));
+    return this;
+  }
+  setWidth(value: number): this {
+    this.change(() => this.body.setWidth(value));
+    return this;
+  }
+  setHeight(value: number): this {
+    this.change(() => this.body.setHeight(value));
+    return this;
+  }
+  setFill(value: SDColor): this {
+    this.change(() => this.body.setFill(value));
+    return this;
+  }
+  setStroke(value: SDColor): this {
+    this.change(() => this.body.setStroke(value));
+    return this;
+  }
+  setStrokeWidth(value: number): this {
+    this.change(() => this.body.setStrokeWidth(value));
+    return this;
+  }
+  setStrokeDashOffset(value: number): this {
+    this.change(() => this.body.setStrokeDashOffset(value));
+    return this;
+  }
+  setStrokeDashArray(value: string | number | number[]): this {
+    this.change(() => this.body.setStrokeDashArray(value));
+    return this;
+  }
+  setOpacity(value: number): this {
+    this.change(() => this.node.setOpacity(value));
+    return this;
+  }
+}
+
+type RectOptions = Omit<
+  NonNullable<ConstructorParameters<typeof core.Rect>[0]>,
+  "targetNode"
+> & { targetNode?: core.Group | Shape };
+type CircleOptions = Omit<
+  NonNullable<ConstructorParameters<typeof core.Circle>[0]>,
+  "targetNode"
+> & { targetNode?: core.Group | Shape };
+
+export class Rect extends Shape {
+  readonly body: core.Rect;
+  readonly node: core.Group;
+  constructor(target: core.Group | Shape | RectOptions = core.svg()) {
+    super();
+    const options =
+      target instanceof core.Group || target instanceof Shape
+        ? {
+            targetNode: target instanceof Shape ? target.node : target,
+            y: -40,
+            fill: core.color().white,
+            stroke: core.color().black,
+          }
+        : target;
+    const targetNode =
+      options?.targetNode instanceof Shape
+        ? options.targetNode.node
+        : (options?.targetNode ?? core.svg());
+    this.body = new core.Rect({ ...options, targetNode, opacity: 1 });
+    this.composite = new CompositeView(this.body, targetNode);
+    this.node = this.composite.group;
+    this.node.setTransformOrigin([
+      this.body.getLocalCenterX(),
+      this.body.getLocalCenterY(),
+    ]);
+    this.node.setOpacity(options?.opacity ?? 1);
+    shapeTarget(target)?.childAs(this);
+  }
+  setBorderRadius(value: number): this {
+    this.change(() => this.body.setBorderRadius(value));
+    return this;
+  }
+}
+
+export class Circle extends Shape {
+  readonly body: core.Circle;
+  readonly node: core.Group;
+  constructor(target: core.Group | Shape | CircleOptions = core.svg()) {
+    super();
+    const options =
+      target instanceof core.Group || target instanceof Shape
+        ? {
+            targetNode: target instanceof Shape ? target.node : target,
+            cx: 20,
+            cy: -20,
+            r: 20,
+            fill: core.color().white,
+            stroke: core.color().black,
+          }
+        : target;
+    const {
+      opacity = 1,
+      translate,
+      rotate,
+      scale,
+      transformOrigin,
+      ...geometry
+    } = options ?? {};
+    const targetNode =
+      geometry.targetNode instanceof Shape
+        ? geometry.targetNode.node
+        : (geometry.targetNode ?? core.svg());
+    this.body = new core.Circle({ ...geometry, targetNode, opacity: 1 });
+    this.composite = new CompositeView(this.body, targetNode);
+    this.node = this.composite.group;
+    this.node.setTransformOrigin([
+      this.body.getLocalCenterX(),
+      this.body.getLocalCenterY(),
+    ]);
+    this.node.setOpacity(opacity);
+    if (translate) this.node.setTranslate(translate);
+    if (rotate !== undefined) this.node.setRotate(rotate);
+    if (scale) this.node.setScale(scale);
+    if (transformOrigin) this.node.setTransformOrigin(transformOrigin);
+    shapeTarget(target)?.childAs(this);
+  }
+  r(): number;
+  r(value: number): this;
+  r(value?: number): number | this {
+    if (value === undefined) return this.body.getR();
+    this.change(() => this.body.setR(value));
+    return this;
+  }
+  setR(value: number): this {
+    return this.r(value);
   }
 }
 
@@ -633,18 +1042,39 @@ export class Button extends Authoring {
   }
 }
 
+type MathOptions = Omit<
+  NonNullable<ConstructorParameters<typeof core.Math>[0]>,
+  "targetNode"
+> & { targetNode?: core.Group | Array | Cell | Shape };
+type TextOptions = Omit<
+  NonNullable<ConstructorParameters<typeof core.Text>[0]>,
+  "targetNode"
+> & { targetNode?: core.Group | Array | Cell | Shape };
+
 export class Math extends Authoring {
   readonly node: core.Math;
-  constructor(target: core.Group | Array | Cell | core.Math, text = "") {
+  constructor(
+    target: core.Group | Array | Cell | Shape | core.Math | MathOptions,
+    text = "",
+  ) {
     super();
     this.node =
       target instanceof core.Math
         ? target
-        : new core.Math({
-            targetNode: contentParent(target),
-            text: latexText(text),
-          });
+        : target instanceof core.Group ||
+            target instanceof Array ||
+            target instanceof Cell ||
+            target instanceof Shape
+          ? new core.Math({
+              targetNode: contentParent(target),
+              text: latexText(text),
+            })
+          : new core.Math({
+              ...target,
+              targetNode: contentParent(target.targetNode ?? core.svg()),
+            });
     contentViews.set(this.node, this);
+    shapeTarget(target)?.childAs(this);
   }
   text(): string;
   text(
@@ -679,19 +1109,28 @@ function integerValue(text: string): number {
 export class Text extends Authoring {
   readonly node: core.Text;
   constructor(
-    target: core.Group | Array | Cell | core.Text,
+    target: core.Group | Array | Cell | Shape | core.Text | TextOptions,
     text: string | number = "",
   ) {
     super();
     this.node =
       target instanceof core.Text
         ? target
-        : new core.Text({
-            targetNode: contentParent(target),
-            text: String(text),
-            fontSize: 20,
-          });
+        : target instanceof core.Group ||
+            target instanceof Array ||
+            target instanceof Cell ||
+            target instanceof Shape
+          ? new core.Text({
+              targetNode: contentParent(target),
+              text: String(text),
+              fontSize: 20,
+            })
+          : new core.Text({
+              ...target,
+              targetNode: contentParent(target.targetNode ?? core.svg()),
+            });
     contentViews.set(this.node, this);
+    shapeTarget(target)?.childAs(this);
   }
   text(): string;
   text(
@@ -742,8 +1181,19 @@ function historicalValue(
     return new core.Math({ text: latexText(value), fontSize: 20 });
   return value;
 }
-function contentParent(target: core.Group | Array | Cell): core.Group {
-  return target instanceof Array
+function shapeTarget(target: unknown): Shape | undefined {
+  if (target instanceof Shape) return target;
+  if (
+    target &&
+    typeof target === "object" &&
+    "targetNode" in target &&
+    target.targetNode instanceof Shape
+  )
+    return target.targetNode;
+  return undefined;
+}
+function contentParent(target: core.Group | Array | Cell | Shape): core.Group {
+  return target instanceof Array || target instanceof Shape
     ? target.node
     : target instanceof Cell
       ? target.cell.group
@@ -771,6 +1221,12 @@ class LabelAdapter extends Authoring {
     super();
     this.node = view.node;
     contentViews.set(this.node, this);
+  }
+  target(target: LabelTarget): this {
+    this.change(() =>
+      this.view.setSource(labelSource(target, this.view.options.targetNode)),
+    );
+    return this;
   }
   text(): string;
   text(value: string | number): this;
@@ -800,78 +1256,78 @@ class LabelAdapter extends Authoring {
     return this;
   }
 }
+type LabelTarget = Array | Cell | Authoring | core.Group;
+function labelSource(target: LabelTarget, parent: core.Group) {
+  return {
+    getBounds: () => {
+      const box =
+        target instanceof core.Group
+          ? target.getWorldAABB()
+          : target.mathBounds();
+      const first = parent.worldToLocal([box.x, box.y]);
+      const last = parent.worldToLocal([box.x + box.width, box.y + box.height]);
+      return {
+        x: first[0],
+        y: first[1],
+        width: last[0] - first[0],
+        height: last[1] - first[1],
+      };
+    },
+    getOpacity: () => {
+      let opacity = 1;
+      for (
+        let source: core.SDNode | undefined =
+          target instanceof core.Group ? target : target.node;
+        source;
+        source = source.getParent()
+      )
+        opacity *= source.getOpacity();
+      return opacity;
+    },
+    onLayout: (listener: () => void) => {
+      const disposers: (() => void)[] = [];
+      if (target instanceof Array)
+        disposers.push(target.view.onLayout(listener));
+      if (target instanceof Shape) disposers.push(target.onLayout(listener));
+      for (
+        let source: core.SDNode | undefined =
+          target instanceof core.Group ? target : target.node;
+        source;
+        source = source.getParent()
+      ) {
+        const node = source;
+        const keys = Object.keys(node.getAttributes());
+        for (const key of keys) node.onAttributeChanged(key, listener);
+        disposers.push(() => {
+          for (const key of keys) node.offAttributeChanged(key, listener);
+        });
+      }
+      return () => {
+        for (const dispose of disposers) dispose();
+      };
+    },
+  };
+}
 export function Label(
-  target: Array | Cell | Authoring | core.Group,
+  target: LabelTarget,
   text: string | number,
   location: Parameters<LabelView["setLocation"]>[0] = "lc",
   fontSize = 20,
   gap = 10,
 ): LabelAdapter {
-  const parent =
-    target instanceof core.Group
-      ? target
-      : target instanceof Array || target instanceof Cell
-        ? contentParent(target)
-        : target.node.getParent();
-  if (!(parent instanceof core.Group))
-    throw new TypeError("Label requires a group-backed parent");
-  const getBounds =
-    target instanceof Array
-      ? () => target.view.getBounds()
-      : target instanceof Cell
-        ? () => target.node.getLocalBox()
-        : () => {
-            const box =
-              target instanceof core.Group
-                ? target.getWorldAABB()
-                : target.mathBounds();
-            const first = parent.worldToLocal([box.x, box.y]);
-            const last = parent.worldToLocal([
-              box.x + box.width,
-              box.y + box.height,
-            ]);
-            return {
-              x: first[0],
-              y: first[1],
-              width: last[0] - first[0],
-              height: last[1] - first[1],
-            };
-          };
+  const parent = core.svg();
   const latex = String(text).trim();
   const math =
     latex.startsWith("$") && latex.endsWith("$") && latex.length >= 2;
   return new LabelAdapter(
     new LabelView({
       targetNode: parent,
-      getBounds,
+      ...labelSource(target, parent),
       text: math ? latex.slice(1, -1) : String(text),
       math,
       location,
       fontSize,
       gap,
-      onLayout:
-        target instanceof Array
-          ? (listener) => target.view.onLayout(listener)
-          : (listener) => {
-              const source =
-                target instanceof core.Group ? target : target.node;
-              const keys = [
-                "x",
-                "y",
-                "width",
-                "height",
-                "translate",
-                "rotate",
-                "scale",
-                "text",
-                "fontSize",
-              ];
-              for (const key of keys) source.onAttributeChanged(key, listener);
-              return () => {
-                for (const key of keys)
-                  source.offAttributeChanged(key, listener);
-              };
-            },
     }),
   );
 }

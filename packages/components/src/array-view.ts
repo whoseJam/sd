@@ -8,9 +8,10 @@ import {
   svg,
 } from "@whosejam/sd-core";
 
+import { contentOwners as ownedContents } from "./content-ownership.js";
+
 export type CellValue = string | number | SDNode | null;
 let cellIdentity = 0;
-const ownedContents = new WeakMap<SDNode, Entry>();
 const releasedContents = new WeakMap<SDNode, CellValue>();
 export interface ArrayCell {
   readonly id: number;

@@ -358,15 +358,17 @@ export class ActionList {
   updateWindowSize() {
     this.actionsMap.forEach((_, entity) => {
       if (entity instanceof SDSVGNode && visible(entity)) {
-        const box = entity.getWorldAABB();
+        const box = entity.getRenderBounds();
+        if (!box) return;
         Window.MATH_MINX = Math.min(Window.MATH_MINX, box.x);
         Window.MATH_MINY = Math.min(Window.MATH_MINY, box.y);
         Window.MATH_MAXX = Math.max(Window.MATH_MAXX, box.x + box.width);
         Window.MATH_MAXY = Math.max(Window.MATH_MAXY, box.y + box.height);
       }
     });
-    const rootBox = Root.group.getWorldAABB();
+    const rootBox = Root.group.getRenderBounds();
     if (
+      rootBox &&
       isFinite(rootBox.x) &&
       isFinite(rootBox.y) &&
       (rootBox.width > 0 || rootBox.height > 0)

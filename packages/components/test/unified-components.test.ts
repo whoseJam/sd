@@ -13,6 +13,7 @@ import {
   ArrayPointer,
   ArrayBrace,
   CoordinatePlane,
+  CompositeView,
   Focus,
   LabelView,
   pmake,
@@ -62,6 +63,309 @@ const attribute = (
   );
 
 describe("shared structural authoring", () => {
+  it("keeps composite frame bounds independent of child content and uses shared ownership", () => {
+    const frame = new Rect({ width: 80, height: 40 });
+    const composite = new CompositeView(frame, Root.group);
+    const content = new Rect({ width: 500, height: 300 });
+    composite.addContent("content", content);
+    expect(composite.group.getLocalBox()).toEqual({
+      x: 0,
+      y: 0,
+      width: 80,
+      height: 40,
+    });
+    const array = new ArrayView();
+    expect(() => array.push(content)).toThrow("belongs");
+    const cellContent = new Rect({ width: 10, height: 10 });
+    array.push(cellContent);
+    expect(() => composite.addContent("cell", cellContent)).toThrow("owner");
+    expect(() => composite.addContent("cycle", composite.group)).toThrow(
+      "ancestor",
+    );
+    composite.group.setTranslate(20, 30).setScale(2);
+    expect(composite.group.getWorldAABB().width).toBe(160);
+    expect(composite.group.getLocalBox().width).toBe(80);
+    const render = composite.group.getRenderBounds();
+    expect(render?.width).toBe(1000);
+    stage();
+    Window.MATH_MINX = Infinity;
+    Window.MATH_MAXX = -Infinity;
+    Window.MATH_MINY = Infinity;
+    Window.MATH_MAXY = -Infinity;
+    Animate.currentActionList.updateWindowSize();
+    expect(Window.MATH_MAXX - Window.MATH_MINX).toBeGreaterThanOrEqual(1000);
+  });
+  it("initializes composite child layout before fading and inherits subsequent source timing", () => {
+    const parent = new pmake.Rect(Root.group)
+      .x(200)
+      .y(100)
+      .width(120)
+      .height(80);
+    const child = new pmake.Rect(Root.group).x(-500).y(-500);
+    stage();
+    parent
+      .startAnimate({ duration: 100, easing: (time) => time })
+      .childAs("content", child, (source, target) => {
+        target
+          .width(source.width() / 2)
+          .height(source.height() / 2)
+          .center(source.center());
+      })
+      .endAnimate();
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    expect(attribute(child.body, "width")).toBe(60);
+    expect(attribute(child.body, "height")).toBe(40);
+    expect(attribute(child.node, "opacity")).toBeCloseTo(0.5);
+    expect(child.center()).toEqual(parent.center());
+    expect(parent.width()).toBe(120);
+    list.forceToFinish();
+    list.rollback().forceToFinish();
+    list.replay().forceToFinish();
+    expect(child.node.getRootRenderNode().element().parentElement).toBe(
+      parent.node.getRootRenderNode().element(),
+    );
+    stage();
+    Animate.currentTimestamp = 1000;
+    parent
+      .startAnimate({ duration: 100, easing: (time) => time })
+      .width(200)
+      .endAnimate();
+    const resize = Animate.currentActionList;
+    resize.firstTick();
+    resize.tick(1000);
+    resize.tick(1050);
+    expect(attribute(child.body, "width")).toBe(80);
+    resize.forceToFinish();
+    expect(parent.child("content")).toBe(child);
+    stage();
+    child.remove();
+    stage();
+    parent.width(300);
+    expect(Animate.currentActionList.actionsMap.has(child.body)).toBe(false);
+  });
+  it("does not re-run content layout for style or opacity changes", () => {
+    const parent = new pmake.Rect(Root.group);
+    const child = new pmake.Rect(Root.group);
+    const layout = vi.fn((source: typeof parent, target: typeof child) =>
+      target.center(source.center()),
+    );
+    parent.childAs(child, layout);
+    expect(layout).toHaveBeenCalledTimes(1);
+    parent.color(color().BLUE).opacity(0.5);
+    expect(layout).toHaveBeenCalledTimes(1);
+    expect(parent.stroke()).toBe(color().darkBlue);
+    parent.width(60);
+    expect(layout).toHaveBeenCalledTimes(2);
+  });
+  it("owns text constructed inside a shape through the common composite model", () => {
+    const parent = new pmake.Rect(Root.group);
+    const text = new pmake.Text(parent, "inside");
+    parent.childAs("label", text, (source, target) =>
+      target.center(source.center()),
+    );
+    expect(parent.child("label")).toBe(text);
+    const circle = new pmake.Circle({
+      targetNode: parent,
+      cx: 20,
+      cy: -20,
+      r: 5,
+    });
+    const array = new ArrayView({ values: [null] });
+    expect(() => array.adoptContent(0, text.node)).toThrow("belongs");
+    expect(parent.width()).toBe(40);
+    stage();
+    expect(text.node.getRootRenderNode().element().parentElement).toBe(
+      parent.node.getRootRenderNode().element(),
+    );
+    expect(circle.node.getRootRenderNode().element().parentElement).toBe(
+      parent.node.getRootRenderNode().element(),
+    );
+    parent.opacity(0.5);
+    Animate.forceToFinish();
+    expect(attribute(parent.node, "opacity")).toBe(0.5);
+    expect(attribute(text.node, "opacity")).toBe(1);
+  });
+  it("maps historical shapes to core primitives and keeps rectangle top and circle center semantics", () => {
+    const rectangle = new pmake.Rect(Root.group).x(30).y(60).height(70);
+    const circle = new pmake.Circle(Root.group).center(200, 100).height(80);
+    expect(rectangle.body).toBeInstanceOf(Rect);
+    expect(rectangle.y()).toBe(60);
+    expect(rectangle.node.getWorldAABB()).toEqual({
+      x: 30,
+      y: -130,
+      width: 40,
+      height: 70,
+    });
+    expect(circle.center()).toEqual([200, 100]);
+    expect(circle.r()).toBe(40);
+    stage();
+    rectangle
+      .startAnimate({ duration: 100, easing: (time) => time })
+      .height(120)
+      .y(100)
+      .endAnimate();
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    expect(attribute(rectangle.body, "height")).toBe(95);
+    const transform = rectangle.node
+      .getRootRenderNode()
+      .element()
+      .getAttribute("transform");
+    expect(transform).toContain("135");
+    expect(attribute(rectangle.body, "y")).toBe(-55);
+    list.forceToFinish();
+    list.rollback().forceToFinish();
+    list.replay().forceToFinish();
+    expect(attribute(rectangle.body, "height")).toBe(120);
+  });
+  it("preserves numeric duration and absolute interval timing without animating prior setup", () => {
+    const rectangle = new pmake.Rect(Root.group);
+    stage();
+    rectangle.x(100).startAnimate(2000).opacity(0).endAnimate();
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(2000);
+    expect(attribute(rectangle.node, "opacity")).toBeCloseTo(0.5);
+    list.forceToFinish();
+    stage();
+    Animate.currentTimestamp = 1000;
+    rectangle.after(900).startAnimate(100, 500).opacity(1).endAnimate();
+    const next = Animate.currentActionList;
+    next.firstTick();
+    next.tick(1000);
+    next.tick(1100);
+    next.tick(1300);
+    expect(attribute(rectangle.node, "opacity")).toBeCloseTo(0.5);
+    expect(() => rectangle.startAnimate(500, 100)).toThrow("interval");
+    expect(() => rectangle.startAnimate(Infinity)).toThrow("interval");
+  });
+  it("advances consecutive historical intervals within a beat and resets their cursor in the next beat", () => {
+    const shape = new pmake.Rect(Root.group);
+    stage();
+    shape
+      .startAnimate()
+      .opacity(0)
+      .endAnimate()
+      .startAnimate()
+      .opacity(1)
+      .endAnimate();
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1300);
+    list.tick(1450);
+    expect(attribute(shape.node, "opacity")).toBeCloseTo(0.5);
+    list.forceToFinish();
+    stage();
+    Animate.currentTimestamp = 1000;
+    shape.startAnimate(100).opacity(0).endAnimate();
+    const next = Animate.currentActionList;
+    next.firstTick();
+    next.tick(1000);
+    next.tick(1050);
+    expect(attribute(shape.node, "opacity")).toBeCloseTo(0.5);
+  });
+  it("lets labels inherit source opacity independently of their own opacity and retarget across owners", () => {
+    const first = new pmake.Rect(Root.group);
+    const second = new pmake.Circle(Root.group).x(200);
+    const label = pmake.Label(first, "note").opacity(0.4);
+    stage();
+    first
+      .startAnimate({ duration: 100, easing: (time) => time })
+      .opacity(0)
+      .endAnimate();
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    expect(attribute(label.view.group, "opacity")).toBeCloseTo(0.5);
+    expect(attribute(label.node, "opacity")).toBeCloseTo(0.4);
+    list.forceToFinish();
+    stage();
+    label.target(second);
+    Animate.forceToFinish();
+    expect(attribute(label.view.group, "opacity")).toBe(1);
+    stage();
+    first.opacity(1);
+    expect(Animate.currentActionList.actionsMap.has(label.view.group)).toBe(
+      false,
+    );
+  });
+  it("accepts later object-form shape construction and mathematical setters", () => {
+    const rectangle = new pmake.Rect({
+      targetNode: Root.group,
+      x: 10,
+      y: 20,
+      width: 70,
+      height: 30,
+    });
+    rectangle.setY(50).setCenterX(200).setBorderRadius(4).setFill(color().red);
+    expect(rectangle.body.getLocalBox()).toEqual({
+      x: 165,
+      y: 50,
+      width: 70,
+      height: 30,
+    });
+    expect(rectangle.body.getRx()).toBe(4);
+    rectangle.rotate(30);
+    expect(rectangle.node.getAttributes().rotate).toBe(-30);
+    rectangle.setRotate(30);
+    expect(rectangle.node.getAttributes().rotate).toBe(30);
+    const circle = new pmake.Circle({
+      targetNode: Root.group,
+      cx: 30,
+      cy: 40,
+      r: 10,
+    });
+    circle.setCenterY(90).setR(15);
+    expect(circle.body.getLocalBox()).toEqual({
+      x: 15,
+      y: 75,
+      width: 30,
+      height: 30,
+    });
+  });
+  it("retargets labels, detaches the old source and preserves rewind and replay geometry", () => {
+    const first = new pmake.Rect(Root.group).x(10).y(30);
+    const second = new pmake.Circle(Root.group).center(200, 80);
+    const label = pmake.Label(first, "value", "tc");
+    stage();
+    const original = {
+      x: attribute(label.node, "x"),
+      y: attribute(label.node, "y"),
+    };
+    label
+      .startAnimate({ duration: 100, easing: (time) => time })
+      .target(second)
+      .endAnimate();
+    const list = Animate.currentActionList;
+    list.firstTick();
+    list.tick(1000);
+    list.tick(1050);
+    const midpoint = attribute(label.node, "x");
+    list.forceToFinish();
+    const end = {
+      x: attribute(label.node, "x"),
+      y: attribute(label.node, "y"),
+    };
+    expect(midpoint).toBeCloseTo((original.x + end.x) / 2);
+    list.rollback().forceToFinish();
+    expect(attribute(label.node, "x")).toBe(original.x);
+    list.replay().forceToFinish();
+    expect(attribute(label.node, "x")).toBe(end.x);
+    stage();
+    first.dx(100);
+    expect(Animate.currentActionList.actionsMap.has(label.node)).toBe(false);
+    second.dx(60);
+    Animate.forceToFinish();
+    expect(attribute(label.node, "x")).toBeCloseTo(end.x + 60);
+  });
   it("preserves single ownership of graphical content and rejects ancestry cycles before mutation", () => {
     const content = new Rect({ width: 20, height: 20 });
     const source = new ArrayView({ values: [content] });

@@ -208,6 +208,12 @@ line.endAnimate();
 
 Reactive effects retain their actual changed dependencies' timing across an outer batch, through cached computed values and dynamic dependency branches. If one effect combines dependencies modified with different intervals or easing, an untimed visual output throws a timing conflict. Split the steps or explicitly configure the output node's timing; never assume last-write timing. `peek` and `untracked` reads do not contribute timing dependencies.
 
+Use `CompositeView(body, targetGroup)` for a shape with owned content. Its `group` transforms/fades the whole component; `body` defines layout bounds. `addContent(key, node, layout)` initializes child layout at the interval start before fading, then binds future source changes with inherited timing. Update only the child inside a layout callback. Array cells and composites share content ownership checks. Layout bounds exclude overflowing content; `getRenderBounds()` includes visible descendants for framing.
+
+Composite transforms use a fixed local pivot, defaulting to `[0, 0]`. Named/percentage transform origins resolve to coordinates when assigned. Set a numeric pivot explicitly for an animation rather than relying on overflowing content to define a CSS transform box.
+
+`LabelView.setSource` retargets a label and replaces source subscriptions. A source may supply `getOpacity` separately from label opacity. `PresentationDrag` adds a temporary viewing offset without changing authored transforms or timeline history; dispose it to remove the offset. It is not a timeline editing API.
+
 `node.atStart(node => node.setX(100))` is available for deliberate zero-duration setup inside an existing interval. Normal placement before `startAnimate` does not need it. Hidden ArrayPointer, ArrayBrace and Focus implement their entry lifecycle by explicitly placing their geometry before the root fades, as the original PMake components did; later visible target changes still interpolate. Rollback fades them out before restoring their hidden pose, and replay places them before fading again.
 
 ### Cell identity and transferable content

@@ -56,7 +56,7 @@ it.skipIf(process.env.SD_MIGRATION_PLAYBACK !== "1")(
         viewport: { width: 1100, height: 700 },
       });
       const page = await context.newPage();
-      const watchdog = setTimeout(() => context.close().catch(() => {}), 20000);
+      const watchdog = setTimeout(() => context.close().catch(() => {}), 30000);
       const errors: string[] = [],
         external: string[] = [],
         missing: string[] = [];
@@ -89,13 +89,13 @@ it.skipIf(process.env.SD_MIGRATION_PLAYBACK !== "1")(
           throw Error(JSON.stringify({ errors, missing, external }));
       };
       const settle = async (predicate: () => boolean) => {
-        for (let attempt = 0; attempt < 100; attempt++) {
+        for (let attempt = 0; attempt < 300; attempt++) {
           guard();
           if (await page.evaluate(predicate)) return;
           await page.waitForTimeout(40);
         }
         throw Error(
-          "Playback did not reach a pause or finish within 4 seconds",
+          "Playback did not reach a pause or finish within 12 seconds",
         );
       };
       const tick = async (

@@ -87,4 +87,12 @@ export class Group extends SDSVGNode {
     }
     return aabbFromCorners(corners);
   }
+  override getRenderBounds(): AABB | undefined {
+    if (this.getOpacity() === 0) return;
+    const boxes = this.nodes
+      .map((node) => node.getRenderBounds())
+      .filter((box): box is AABB => box !== undefined);
+    if (!boxes.length) return;
+    return aabbFromCorners(boxes.flatMap(aabbCorners));
+  }
 }
