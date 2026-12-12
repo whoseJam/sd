@@ -212,6 +212,12 @@ Use `CompositeView(body, targetGroup)` for a shape with owned content. Its `grou
 
 Composite transforms use a fixed local pivot, defaulting to `[0, 0]`. Named/percentage transform origins resolve to coordinates when assigned. Set a numeric pivot explicitly for an animation rather than relying on overflowing content to define a CSS transform box.
 
+`CoordinatePlane.project` / `unproject` operate between data and group-local mathematical coordinates. Use `group.localToWorld` / `worldToLocal` across transformed frames. `setTicks(axis, number | [start,end,step])` updates the axis domain and projection together; `setAxisCrossing` controls zero/edge/center placement independently. Projected points keep their data coordinates as the view changes. Release managed points, curves or lines before adopting their nodes into another owner.
+
+`plane.plot(key, fn)` fades by default; use the third argument `"draw"` for path-length drawing. `addLine(position, direction, ray, entrance)` clips infinite lines or rays to the data view. `setLine`, `setCurveFunction`, `setCurveSamples` and `refreshCurve` update the existing nodes on the shared timeline. Keep continuous curves in continuous subpaths so SVG stroke dashes do not restart per sample. Non-finite sampled points split branches.
+
+Historical `sd.pmake` default parameters come from explicit source metadata through `withDefaults`, without changing global defaults or choosing an engine. Do not infer a source generation from whichever method happens to run first. New SDK authors should use explicit CoordinatePlane configuration.
+
 `LabelView.setSource` retargets a label and replaces source subscriptions. A source may supply `getOpacity` separately from label opacity. `PresentationDrag` adds a temporary viewing offset without changing authored transforms or timeline history; dispose it to remove the offset. It is not a timeline editing API.
 
 `node.atStart(node => node.setX(100))` is available for deliberate zero-duration setup inside an existing interval. Normal placement before `startAnimate` does not need it. Hidden ArrayPointer, ArrayBrace and Focus implement their entry lifecycle by explicitly placing their geometry before the root fades, as the original PMake components did; later visible target changes still interpolate. Rollback fades them out before restoring their hidden pose, and replay places them before fading again.

@@ -2,6 +2,12 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+import type { AuthoringConfiguration } from "./authoring-defaults.js";
+
+import {
+  authoringScript,
+  readAuthoringDefaults,
+} from "./authoring-defaults.js";
 import { compile, configuration, extractSnapshot } from "./legacy-build.js";
 import {
   getSnapshot,
@@ -10,10 +16,15 @@ import {
 } from "./legacy-catalog.js";
 import { copyVendorAssets } from "./utils.js";
 
-function writePage(output: string, id: string, label: string): void {
+function writePage(
+  output: string,
+  id: string,
+  label: string,
+  authoring?: AuthoringConfiguration,
+): void {
   fs.writeFileSync(
     path.join(output, "animations", id + ".html"),
-    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${label}</title><script src="../vendor/dagre.js"></script><script src="../vendor/MathJax3/Tex-SVG.js"></script></head><body style="margin:0;overflow:hidden"><script src="../sd.js" data-base=".."></script><script src="./${id}.js"></script></body></html>`,
+    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${label}</title><script src="../vendor/dagre.js"></script><script src="../vendor/MathJax3/Tex-SVG.js"></script></head><body style="margin:0;overflow:hidden"><script src="../sd.js" data-base=".."></script>${authoring ? authoringScript(authoring) : ""}<script src="./${id}.js"></script></body></html>`,
   );
 }
 
@@ -78,21 +89,27 @@ export async function buildUnifiedSamples(
         );
       return { source, blob };
     });
+    const authoring = readAuthoringDefaults(
+      archiveRoot,
+      snapshot.id,
+      sample.source,
+    );
     const config = configuration(sources);
     await compile({
       ...config,
       entry: sourcePath(sources, sample.source),
       resolve: { ...config.resolve, alias: {} },
-      externals: { "@/sd": ["sd", "pmake"] },
+      externals: { "@/sd": "sdHistoricalAuthoring" },
       output: {
         path: path.join(output, "animations"),
         filename: sample.id + ".js",
       },
     });
-    writePage(output, sample.id, sample.label);
+    writePage(output, sample.id, sample.label, authoring);
     results.push({
       ...sample,
       snapshot: snapshot.id,
+      authoring,
       commit: snapshot.commit,
       inputs,
       runtime: "current SD",

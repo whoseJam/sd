@@ -10,7 +10,10 @@ import { expect, it } from "vitest";
 import type { MigrationEntry } from "../src/migration-inventory.js";
 import type { MigrationReport } from "../src/migration-library.js";
 
-import { writeMigrationReport } from "../src/migration-library.js";
+import {
+  migrationInputHash,
+  writeMigrationReport,
+} from "../src/migration-library.js";
 
 type Timeline = typeof Core.Animate.currentActionList;
 declare global {
@@ -361,9 +364,7 @@ it.skipIf(process.env.SD_MIGRATION_PLAYBACK !== "1")(
         bounds,
         engineSha256: engine,
         sourceBlob: entry.blob,
-        inputSha256: createHash("sha256")
-          .update(JSON.stringify(entry.inputs))
-          .digest("hex"),
+        inputSha256: migrationInputHash(entry),
         initialization,
         timeline,
         interactions,

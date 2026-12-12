@@ -427,6 +427,16 @@ export abstract class SDNode {
     }
     return q;
   }
+  localToWorld(point: [number, number]): [number, number] {
+    let result = point;
+    for (let node: SDNode | undefined = this; node; node = node.parent) {
+      result = transformPoint(
+        result,
+        composeTransform(node.getLocalBox(), node.attributes),
+      );
+    }
+    return result;
+  }
 
   /**
    * Broad-phase reject on world AABB, then per-shape local test.

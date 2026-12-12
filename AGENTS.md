@@ -118,6 +118,7 @@ Low-level gulp tasks require `-o <output-dir>`.
 - Opt-in reactive authoring state lives in core's `reactive/`; `animate/scope.ts` batches writes into the existing Action timeline. Playback rollback restores visuals, not JS authoring variables.
 - Node startAnimate/endAnimate delimit interpolation; assignments outside explicit timing are instantaneous timeline actions. Internal listeners inherit source timing. Sub-animation contexts restore the exact local override and easing. `reactive/timing.ts` adds timing provenance to public signals APIs, without replacing their dependency scheduler; conflicting dependency timings require explicit output timing or separate steps.
 - `__deprecated__/pmake/` holds immutable, checksummed source archives. `pnpm legacy` verifies them and builds isolated playback copies under `dist/legacy/`. Never repair or format the archive originals; record changes to playback copies in provenance.
+- `authoring-defaults.json` alongside those archives is editable fusion metadata. It declares source-generation parameter defaults and reviewed per-source exceptions, never frozen-engine selection. Unified builds bind the shared facade through `withDefaults`; source closure, defaults and engine participate in evidence validity. Keep raw-source deduplication separate from configured-execution deduplication.
 
 ### `@whosejam/sd-reveal`
 

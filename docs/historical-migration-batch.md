@@ -4,17 +4,25 @@ This batch extends the original three unified examples into a reproducible libra
 
 ## Status receipt
 
-The committed `historical-migration-ledger.json` is a receipt for this batch, not a live claim about subsequent engine revisions. The generated `dist/unified/library/migration.json` is the local working report. Evidence is invalidated when the engine SHA-256, source blob, or complete imported input closure changes.
+The committed `historical-migration-ledger.json` is a receipt for this batch, not a live claim about subsequent engine revisions. The generated `dist/unified/library/migration.json` is the local working report. Evidence is invalidated when the engine SHA-256, source blob, complete imported input closure, or declared authoring defaults change. Raw-source and configured-execution hashes are recorded separately.
 
 The inventory contains 1,971 script candidates across v1, v2, transition, and v3, including supplemental recovered files. Of these, 1,473 contain a statically detected main call, 129 are exported modules, and 369 need further classification. A detected call is only an entry candidate: static analysis cannot establish that execution reaches it. Versions are counted separately, not deduplicated into courses.
 
 233 entries build against the current facade (186 distinct input closures); 1,240 entry candidates remain statically blocked. Unsupported API counts overlap and must not be added to estimate how many entries one feature will unlock.
 
-The final measured browser run initialized 206 entries successfully; 27 failed initialization. 184 main timelines completed, 22 failed during playback, and one of the completed timelines then failed interaction sampling. 183 entries therefore completed without recorded errors (145 distinct input closures). Of those 183 successes, 48 have zero main steps and are static/interactive entries. The run sampled 1,082 main steps and 16,084 timeline points, with 32 successful interaction samples. Randomized examples can change step counts between runs. All entries remain `not-reviewed` for complete visual acceptance. The broad integration test intentionally fails for the 50 failed entries; its report preserves every result.
+The final measured browser run initialized 222 entries successfully; 11 failed initialization. 202 main timelines completed, 20 failed during playback, and one completed timeline then failed interaction sampling. 201 entries therefore completed without recorded errors (158 distinct raw input closures; 185 distinct configured executions). Of those successes, 50 have zero main steps and are static/interactive entries. The run sampled 1,191 main steps and 17,719 timeline points, with 33 successful interaction samples. Randomized examples can change step counts between runs. All entries remain `not-reviewed` for complete visual acceptance. The broad integration test intentionally fails for the 32 failed entries; its report preserves every result.
 
-Compared with the first batch at commit `a2a6280c`, 44 more entries complete without recorded errors, representing 34 additional distinct input closures. All previous 139 successes still pass. This is script-level mechanical progress, not 44 additional complete PPT courses.
+Compared with the previous batch at commit `c225055e`, 18 more entries complete without recorded errors, representing 13 additional distinct raw input closures. All previous 183 successes still pass. Newly successful families include Taylor expansion, tangents, Mokia partial-order explanation, energy collection, scanline windows, and the coordinate examples. This is script-level mechanical progress, not 18 additional complete PPT courses.
 
-The ordinary suite passes 362 tests (core 264, components 61, CLI 37), with two opt-in browser tests skipped by default. Final workspace builds pass. The original queue, KMP, polynomial and native examples also pass their browser regression; KMP's 34 steps retain zero boundary violations. Representative official-viewer real-mouse checks cover clicking text to exchange P11361 content and removing the observed maximum from the priority queue. Real-keyboard checks also exercise the historical composite layout example. The maintained real-pointer test checks constrained dragging, stale-frame guards, unchanged authoring coordinates/actions, and overflowing-child transforms against actual DOM bounds, including scale midpoints and rewind/replay.
+The ordinary suite passes 377 tests (core 264, components 75, CLI 38), with three opt-in browser tests skipped by default. Final workspace builds pass. Targeted Chrome regressions cover curve drawing, affine projection, real dragging, KMP timing boundaries, queue exits, focused unified samples and Reveal navigation. Representative official-viewer checks use real mouse and keyboard input; these do not imply complete visual acceptance of the library.
+
+## Coordinates and declared authoring defaults
+
+`AxisView` and `CoordinatePlane` own tick domains, labels, arrowheads, projected content, sampled curves and clipped infinite lines/rays. The plane uses the common composite frame, so its logical viewport remains stable under overflowing labels and affine transforms. Managed content initializes in place before opacity animation; subsequent projection updates inherit source timing. Curves keep continuous subpaths and break at nonfinite gaps. Historical curves and rays use path-length drawing with black initial strokes, matching original PathRule/BasePath behavior; the public new API retains its existing fade/palette defaults. Closed-over curve functions can be explicitly refreshed.
+
+The user approved explicit source-generation defaults in `__deprecated__/pmake/authoring-defaults.json`: v1 uses 100×100 and [0,5], while v2 uses 300×300 and [0,10], with their respective axis presentation. Thirteen reviewed v2 files explicitly declare older viewport semantics. Generated namespaces bind those parameters to the same current facade and kernel; no source rewrite or historical engine selection occurs. Evidence includes the resolved defaults. There are 186 raw built input closures and 214 configured executions; these are different denominators.
+
+Visible axes reject more than 1001 ticks before mutation and require an explicit coarser step. Hidden axes can span large domains without allocating ticks. Unit tests cover projection/inverse, clipped rays, nonfinite curve gaps, atomic viewport updates, tick identity, content ownership, refresh/release, timing, midpoint and rewind/replay. The maintained coordinate browser test checks actual SVG dash fractions at 0/25/50/75/100%, fixed geometry during entrance, profile defaults, affine DOM center and inverse roundtrip.
 
 ## Composite shapes and historical intervals
 
@@ -43,13 +51,14 @@ pnpm legacy migrate build v2
 pnpm -r --filter @whosejam/sd-core --filter @whosejam/sd-components --filter @whosejam/sd-cli test
 ```
 
-`inventory` restores and verifies originals, inspects their import closures, and creates the searchable report. `build` compiles supported entries, reusing bundles only when their inputs, kind, and blockers still match. Bundle reuse never implies reuse of evidence from another engine.
+`inventory` restores and verifies originals, inspects their import closures, and creates the searchable report. `build` compiles supported entries, reusing bundles only when their inputs, declared defaults, kind, and blockers still match. Bundle reuse never implies reuse of evidence from another engine.
 
 Serve `dist` at `http://127.0.0.1:18765`, then run the maintained opt-in integration test using an installed Chrome:
 
 ```sh
 SD_MIGRATION_PLAYBACK=1 pnpm --filter @whosejam/sd-cli exec vitest run test/migration-playback.test.ts
 SD_MIGRATION_PLAYBACK=1 pnpm --filter @whosejam/sd-cli exec vitest run test/presentation-drag-browser.test.ts
+SD_MIGRATION_PLAYBACK=1 pnpm --filter @whosejam/sd-cli exec vitest run test/coordinate-browser.test.ts
 SD_MIGRATION_PLAYBACK=1 SD_MIGRATION_FILTER='KMP' pnpm --filter @whosejam/sd-cli exec vitest run test/migration-playback.test.ts
 ```
 
@@ -59,7 +68,7 @@ The mechanical profile samples action starts plus start/quarter/mid/three-quarte
 
 ## Remaining work
 
-- Runtime gaps include coordinate axes/rays, per-node freeze, richer Math glyph lookup/mapping and transforms, and child/transform accessors.
+- Runtime gaps include per-node freeze, richer Math glyph lookup/mapping and transforms, and child/transform accessors.
 - Static gaps include rule, links, other primitives, grids, graphs and trees, plus lesson-specific arguments and imports. Existing current components should remain the owners as facade coverage expands.
 - Complete deck restoration still needs chapter/body reconciliation, missing-resource handling, deck navigation and entry/exit validation, and visual comparison with historical behavior. Batch script execution alone does not complete PPT migration.
 - Automated checks cannot detect every wrong label, timing intention, overlap, or algorithm explanation. Keep visual review explicit and review representative feature families before claiming course-level acceptance.

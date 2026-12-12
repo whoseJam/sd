@@ -157,3 +157,27 @@ sd.animate({ duration: 300 }, () => body.setWidth(200));
 `LabelView.setSource` 可以换目标并解除旧来源订阅。历史 Label 作为独立标注，外层透明度跟随来源及其祖先，标注自身 opacity 独立相乘，因此换目标不会遗留在原目标的父组中。
 
 `PresentationDrag` 提供 SVG 指针拖动，通过父坐标系的 screen CTM 转换位移，保留已有作者 transform。它是查看时的呈现偏移，不改变编排变量或 Action 时间线；显式 dispose 清除偏移和事件。历史 `drag(true)`、`drag()` 与约束回调使用它，旧帧和动画执行期间拒绝开始拖动。拖动不等同于动画编辑或可回退的数据修改。
+
+## 坐标轴、投影与曲线
+
+`CoordinatePlane` 使用共同组合框架：隐藏的主图元定义坐标区域，轴、刻度、函数、直线与投影图元在同一个 group 中渲染。`project(x, y)` / `unproject(x, y)` 转换数据坐标与 group 局部数学坐标；需要世界坐标时使用 `group.localToWorld`，反向使用 `group.worldToLocal`。历史 `Coord.global` / `local` 在此边界转换世界坐标和屏幕向下的 y；旧 `globalAt`、`coordAt`、`viewX` 等入口不另建投影实现。
+
+`xAxis.setTicks` / `yAxis.setTicks` 与 `plane.setTicks(axis, ticks)` 同时更新轴域和投影范围。ticks 可以是正数（从 0 开始，步长 1），或 `[start, end, step]`；每根可见轴限制为 1001 个刻度；隐藏刻度不限制数据域大小，可用显式粗步长显示大范围。`AxisView` 复用刻度与文字身份，新出现的刻度先设置位置再淡入，范围重合部分继续插值移动。`setAxisCrossing` 支持数学零点、区域左下边缘或区域中心，轴位置与数据域分别表达。
+
+```ts
+const plane = new sd.CoordinatePlane({ width: 300, height: 200 });
+plane.setViewBox(0, 0, 10, 10);
+plane.xAxis.setTicksVisible(true).setLabelsVisible(true);
+const point = plane.addPoint(3, 4, 5);
+const ray = plane.addLine([3, 4], [1, 2], true, "draw");
+sd.animate({ duration: 300 }, () => {
+  plane.xAxis.setTicks([0, 20, 2]);
+  plane.setLine(ray, { direction: [-1, 1] });
+});
+```
+
+射线和直线在数据域裁剪，支持水平、竖直、边界相切和完全离开区域的情况；零方向明确报错。`bindPoint(node, dataPoint, place)` 允许现有组件参与同一投影，place 接收局部数学坐标，在范围或尺寸变化时继承相同时序。`setPointPosition` 修改编排坐标，`releasePoint` 解除绑定和所有权；曲线与直线对应 `releaseCurve` / `releaseLine`。解除绑定后不会继续被坐标系更新，也不能在被持有时直接抢入数组。历史对象的 remove 会调用相应释放入口；直接操作原始节点时应显式 release。
+
+`plot(key, fn)` 保留新 API 的整体淡入默认值；第三个参数 `"draw"` 使用现有路径绘制动画。历史 draw / drawFunction / drawLine / drawRay 恢复按路径绘制。连续曲线保留连续子路径，否则 SVG dash 会在每段重新开始；非有限采样点断开分支，不把 Infinity 写进 SVG，整段都无有限采样时明确报错。`setCurveFunction`、`setCurveSamples` 和 `refreshCurve` 共用曲线状态；旧 `triggerRule` 对闭包数据重新采样，不是空操作。方向消隐复用核心路径实现。
+
+历史默认参数在 [authoring-defaults.json](../__deprecated__/pmake/authoring-defaults.json) 显式声明。v1 为 100×100、[0,5]、零点轴和箭头；v2 为 300×300、[0,10]、边缘轴和刻度标签。已核对的 v2 快照内 v1 视口脚本逐份列出例外；不靠运行时调用猜测版本。`pmake.withDefaults` 只绑定构造参数，不修改全局默认值或选择引擎。迁移页面在原脚本执行前创建独立创作入口，来源、默认参数和引擎共同决定播放证据是否有效。

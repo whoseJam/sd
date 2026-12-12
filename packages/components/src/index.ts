@@ -11,6 +11,9 @@ export type {
 
 export { ArrayPointer, ArrayBrace } from "./array-annotations.js";
 export { CoordinatePlane } from "./coordinate-plane.js";
+export type { AxisCrossing } from "./coordinate-plane.js";
+export { AxisView } from "./axis-view.js";
+export type { AxisTicks } from "./axis-view.js";
 export { LabelView } from "./label-view.js";
 export type { LabelSource } from "./label-view.js";
 export { PresentationDrag } from "./presentation-drag.js";

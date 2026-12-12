@@ -3,6 +3,8 @@ import type { AnimationOptions, SDColor, SDNode } from "@whosejam/sd-core";
 import * as core from "@whosejam/sd-core";
 
 import type { ArrayCell } from "./array-view.js";
+import type { AxisTicks } from "./axis-view.js";
+import type { AxisView } from "./axis-view.js";
 
 import { ArrayPointer, ArrayBrace } from "./array-annotations.js";
 import { ArrayView } from "./array-view.js";
@@ -65,6 +67,15 @@ abstract class Authoring {
         action,
       );
     } else action();
+  }
+  protected inheritTiming(target: Authoring): void {
+    if (this.timing) {
+      target.timing = { ...this.timing };
+      target.delay = this.delay;
+    }
+  }
+  protected attachCleanup(target: Authoring, cleanup: () => void): void {
+    target.disposers.push(cleanup);
   }
   private checkFrame(): void {
     if (this.timingFrame === core.Window.CURRENT_FRAME) return;
@@ -1288,6 +1299,8 @@ function labelSource(target: LabelTarget, parent: core.Group) {
       const disposers: (() => void)[] = [];
       if (target instanceof Array)
         disposers.push(target.view.onLayout(listener));
+      if (target instanceof Coord)
+        disposers.push(target.plane.onLayout(listener));
       if (target instanceof Shape) disposers.push(target.onLayout(listener));
       for (
         let source: core.SDNode | undefined =
@@ -1332,13 +1345,8 @@ export function Label(
   );
 }
 
-export class Line extends Authoring {
-  readonly node: core.Line;
-  private head?: ArrowHead;
-  constructor(target: core.Group = core.svg()) {
-    super();
-    this.node = new core.Line({ targetNode: target });
-  }
+abstract class PathAuthoring extends Authoring {
+  abstract readonly node: core.Line | core.Path;
   stroke(value: SDColor): this {
     this.change(() => this.node.setStroke(value));
     return this;
@@ -1347,16 +1355,43 @@ export class Line extends Authoring {
     this.change(() => this.node.setStrokeWidth(value));
     return this;
   }
-  source(x: number, y: number): this {
-    this.change(() => this.node.setSourcePoint(x, -y));
-    return this;
-  }
-  target(x: number, y: number): this {
-    this.change(() => this.node.setTargetPoint(x, -y));
-    return this;
-  }
   pointStoT(): this {
     this.change(() => this.node.pointStoT());
+    return this;
+  }
+  pointTtoS(): this {
+    this.change(() => this.node.pointTtoS());
+    return this;
+  }
+  fadeStoT(): this {
+    this.change(() => this.node.fadeStoT());
+    return this;
+  }
+  fadeTtoS(): this {
+    this.change(() => this.node.fadeTtoS());
+    return this;
+  }
+}
+
+export class Line extends PathAuthoring {
+  readonly node: core.Line;
+  private head?: ArrowHead;
+  constructor(target: core.Group = core.svg()) {
+    super();
+    this.node = new core.Line({ targetNode: target });
+  }
+  source(point: readonly [number, number]): this;
+  source(x: number, y: number): this;
+  source(x: number | readonly [number, number], y?: number): this {
+    const point = screenPoint(x, y);
+    this.change(() => this.node.setSourcePoint(point[0], -point[1]));
+    return this;
+  }
+  target(point: readonly [number, number]): this;
+  target(x: number, y: number): this;
+  target(x: number | readonly [number, number], y?: number): this {
+    const point = screenPoint(x, y);
+    this.change(() => this.node.setTargetPoint(point[0], -point[1]));
     return this;
   }
   arrow(enabled: null | undefined = undefined): this {
@@ -1372,23 +1407,220 @@ export class Line extends Authoring {
   }
 }
 
+export interface AuthoringDefaults {
+  coordinate: {
+    width: number;
+    height: number;
+    viewBox: [number, number, number, number];
+    axisCrossing: "zero" | "edges" | "center";
+    ticks: boolean;
+    labels: boolean;
+    arrows?: boolean;
+  };
+}
+const bridgeDefaults: AuthoringDefaults = {
+  coordinate: {
+    width: 300,
+    height: 250,
+    viewBox: [-5, -5, 10, 10],
+    axisCrossing: "zero",
+    ticks: false,
+    labels: false,
+  },
+};
+function screenPoint(
+  x: number | readonly [number, number],
+  y?: number,
+): [number, number] {
+  if (typeof x !== "number") return [x[0], x[1]];
+  if (y === undefined) throw new TypeError("Both coordinates are required");
+  return [x, y];
+}
+class CoordinateAxis extends Authoring {
+  readonly node: core.Group;
+  constructor(
+    readonly view: AxisView,
+    private owner: Coord,
+  ) {
+    super();
+    this.node = view.group;
+    view.setStroke(core.color().black);
+  }
+  protected override change(action: () => void): void {
+    if (this.timing) super.change(action);
+    else this.owner.axisChange(action);
+  }
+  ticks(): [number, number, number];
+  ticks(value: AxisTicks): this;
+  ticks(value?: AxisTicks): [number, number, number] | this {
+    if (value === undefined) return this.view.getTicks();
+    this.change(() => this.view.setTicks(value));
+    return this;
+  }
+  withTick(value: boolean): this {
+    this.change(() => this.view.setTicksVisible(value));
+    return this;
+  }
+  withTickLabel(value: boolean): this {
+    this.change(() => this.view.setLabelsVisible(value));
+    return this;
+  }
+  tickLabelFormat(format: (value: number) => string | number): this {
+    this.change(() =>
+      this.view.setLabelFormat((value) => String(format(value))),
+    );
+    return this;
+  }
+  fontSize(value: number): this {
+    this.change(() => this.view.setFontSize(value));
+    return this;
+  }
+  global(value: number): [number, number] {
+    const point = this.node.localToWorld(this.view.project(value));
+    return [point[0], -point[1]];
+  }
+  globalX(value: number): number {
+    return this.global(value)[0];
+  }
+  globalY(value: number): number {
+    return this.global(value)[1];
+  }
+}
+class CoordinatePath extends PathAuthoring {
+  constructor(
+    readonly node: core.Path,
+    private owner: Coord,
+    readonly key?: string | number,
+  ) {
+    super();
+  }
+  triggerRule(): this {
+    if (this.key === undefined)
+      throw new TypeError("Only function curves have a refresh rule");
+    this.change(() => this.owner.plane.refreshCurve(this.key!));
+    return this;
+  }
+  function(): (x: number) => number;
+  function(fn: (x: number) => number): this;
+  function(fn?: (x: number) => number): this | ((x: number) => number) {
+    if (this.key === undefined)
+      throw new TypeError("Only function curves have a function");
+    if (fn === undefined) return this.owner.plane.getCurveFunction(this.key);
+    this.change(() => this.owner.plane.setCurveFunction(this.key!, fn));
+    return this;
+  }
+  globalY(x: number): number {
+    return this.owner.globalY(this.function()(x));
+  }
+  globalX(y: number): number {
+    return this.owner.globalX(this.function()(y));
+  }
+  coordY(x: number): number {
+    return this.function()(x);
+  }
+}
 export class Coord extends Authoring {
   readonly plane: CoordinatePlane;
   readonly node: core.Group;
-  constructor(target: core.Group = core.svg()) {
+  private axes: { x: CoordinateAxis; y: CoordinateAxis };
+  private curveId = 0;
+  constructor(
+    target: core.Group = core.svg(),
+    defaults: AuthoringDefaults = bridgeDefaults,
+  ) {
     super();
-    this.plane = new CoordinatePlane({ targetNode: target, y: -250 });
+    const options = defaults.coordinate;
+    this.plane = new CoordinatePlane({
+      targetNode: target,
+      y: -options.height,
+      width: options.width,
+      height: options.height,
+    });
     this.node = this.plane.group;
+    this.plane
+      .setViewBox(...options.viewBox)
+      .setAxisCrossing(options.axisCrossing);
+    this.axes = {
+      x: new CoordinateAxis(this.plane.xAxis, this),
+      y: new CoordinateAxis(this.plane.yAxis, this),
+    };
+    for (const axis of Object.values(this.axes)) {
+      axis.withTick(options.ticks).withTickLabel(options.labels);
+      axis.view.setArrowVisible(options.arrows ?? false);
+    }
   }
   override mathBounds(): Bounds {
-    return this.plane.getBounds();
+    return this.node.getWorldAABB();
   }
   protected override move(x: number, y: number): void {
-    this.plane.setPosition(x, -y - this.plane.getBounds().height);
+    const bounds = this.mathBounds(),
+      local = this.plane.getBounds();
+    const delta: [number, number] = [
+      x - bounds.x,
+      -y - bounds.y - bounds.height,
+    ];
+    const origin = this.node.worldToLocal([0, 0]),
+      destination = this.node.worldToLocal(delta);
+    this.plane.setPosition(
+      local.x + destination[0] - origin[0],
+      local.y + destination[1] - origin[1],
+    );
+  }
+  axisChange(action: () => void): void {
+    this.change(action);
+  }
+  axis(by: "x" | "y"): CoordinateAxis {
+    if (by !== "x" && by !== "y")
+      throw new RangeError("Unknown coordinate axis");
+    return this.axes[by];
+  }
+  xAxis(): CoordinateAxis {
+    return this.axes.x;
+  }
+  yAxis(): CoordinateAxis {
+    return this.axes.y;
+  }
+  origin(value: "bl" | "c"): this {
+    this.change(() =>
+      this.plane.setAxisCrossing(value === "bl" ? "edges" : "center"),
+    );
+    return this;
   }
   viewBox(x: number, y: number, width: number, height: number): this {
     this.change(() => this.plane.setViewBox(x, y, width, height));
     return this;
+  }
+  viewX(): number;
+  viewX(value: number): this;
+  viewX(value?: number): number | this {
+    const box = this.plane.getViewBox();
+    return value === undefined
+      ? box[0]
+      : this.viewBox(value, box[1], box[2], box[3]);
+  }
+  viewY(): number;
+  viewY(value: number): this;
+  viewY(value?: number): number | this {
+    const box = this.plane.getViewBox();
+    return value === undefined
+      ? box[1]
+      : this.viewBox(box[0], value, box[2], box[3]);
+  }
+  viewWidth(): number;
+  viewWidth(value: number): this;
+  viewWidth(value?: number): number | this {
+    const box = this.plane.getViewBox();
+    return value === undefined
+      ? box[2]
+      : this.viewBox(box[0], box[1], value, box[3]);
+  }
+  viewHeight(): number;
+  viewHeight(value: number): this;
+  viewHeight(value?: number): number | this {
+    const box = this.plane.getViewBox();
+    return value === undefined
+      ? box[3]
+      : this.viewBox(box[0], box[1], box[2], value);
   }
   width(): number;
   width(value: number): this;
@@ -1408,13 +1640,207 @@ export class Coord extends Authoring {
     });
     return this;
   }
-  draw(key: string | number, fn: (x: number) => number): core.Path {
+  global(point: readonly [number, number]): [number, number];
+  global(x: number, y: number): [number, number];
+  global(x: number | readonly [number, number], y?: number): [number, number] {
+    const point = screenPoint(x, y),
+      result = this.node.localToWorld(this.plane.project(...point));
+    return [result[0], -result[1]];
+  }
+  globalAt(point: readonly [number, number]): [number, number];
+  globalAt(x: number, y: number): [number, number];
+  globalAt(
+    x: number | readonly [number, number],
+    y?: number,
+  ): [number, number] {
+    return this.global(screenPoint(x, y));
+  }
+  globalX(x: number): number {
+    return this.global(x, 0)[0];
+  }
+  globalY(y: number): number {
+    return this.global(0, y)[1];
+  }
+  local(point: readonly [number, number]): [number, number];
+  local(x: number, y: number): [number, number];
+  local(x: number | readonly [number, number], y?: number): [number, number] {
+    const point = screenPoint(x, y);
+    return this.plane.unproject(
+      ...this.node.worldToLocal([point[0], -point[1]]),
+    );
+  }
+  coordAt(point: readonly [number, number]): [number, number] {
+    return this.local(point);
+  }
+  coordX(x: number): number {
+    return this.local(x, 0)[0];
+  }
+  coordY(y: number): number {
+    return this.local(0, y)[1];
+  }
+  draw(key: string | number, fn: (x: number) => number): CoordinatePath {
+    let curve: CoordinatePath | undefined;
+    this.change(() => {
+      const node = this.plane.plot(key, fn, "draw");
+      node.atStart((node) => node.setStroke(core.color().black));
+      curve = new CoordinatePath(node, this, key);
+    });
+    this.inheritTiming(curve!);
+    this.attachCleanup(curve!, () => this.plane.releaseCurve(key));
+    return curve!;
+  }
+  drawFunction(fn: (x: number) => number): CoordinatePath {
+    return this.draw("function-" + ++this.curveId, fn);
+  }
+  function(curve: CoordinatePath, fn: (x: number) => number): this {
+    if (curve.key === undefined)
+      throw new TypeError("Expected a function curve");
+    this.change(() => this.plane.setCurveFunction(curve.key!, fn));
+    return this;
+  }
+  functionSampleCount(curve: CoordinatePath, samples: number): this {
+    if (curve.key === undefined)
+      throw new TypeError("Expected a function curve");
+    this.change(() => this.plane.setCurveSamples(curve.key!, samples));
+    return this;
+  }
+  drawCircle(x: number, y: number, radius = 20): Circle {
+    let circle: Circle | undefined;
+    this.change(() => {
+      circle = new Circle(this.node).r(radius);
+      this.plane.bindPoint(circle.node, [x, y], (point) => {
+        const world = this.node.localToWorld(point);
+        circle!.center(world[0], -world[1]);
+      });
+    });
+    this.attachCleanup(circle!, () => this.plane.releasePoint(circle!.node));
+    return circle!;
+  }
+  drawRect(x: number, y: number, width?: number, height?: number): Rect {
+    if (
+      (width === undefined) !== (height === undefined) ||
+      (width !== undefined &&
+        (!Number.isFinite(width) ||
+          width <= 0 ||
+          !Number.isFinite(height) ||
+          height! <= 0))
+    )
+      throw new RangeError(
+        "Logical rectangle dimensions must be finite and positive",
+      );
+    let rectangle: Rect | undefined;
+    this.change(() => {
+      rectangle = new Rect(this.node);
+      this.plane.bindPoint(rectangle.node, [x, y], (point) => {
+        if (width === undefined && height === undefined) {
+          const world = this.node.localToWorld(point);
+          rectangle!.center(world[0], -world[1]);
+        } else {
+          if (width === undefined || height === undefined)
+            throw new TypeError(
+              "Both logical rectangle dimensions are required",
+            );
+          const logical = this.plane.unproject(...point);
+          const end = this.plane.project(
+            logical[0] + width,
+            logical[1] + height,
+          );
+          const center = this.node.localToWorld([
+            (point[0] + end[0]) / 2,
+            (point[1] + end[1]) / 2,
+          ]);
+          rectangle!
+            .width(end[0] - point[0])
+            .height(end[1] - point[1])
+            .center(center[0], -center[1]);
+        }
+      });
+    });
+    this.attachCleanup(rectangle!, () =>
+      this.plane.releasePoint(rectangle!.node),
+    );
+    return rectangle!;
+  }
+  circleX(circle: Circle, value: number): this {
+    return this.pointAxis(circle.node, 0, value);
+  }
+  circleY(circle: Circle, value: number): this {
+    return this.pointAxis(circle.node, 1, value);
+  }
+  rectX(rectangle: Rect, value: number): this {
+    return this.pointAxis(rectangle.node, 0, value);
+  }
+  rectY(rectangle: Rect, value: number): this {
+    return this.pointAxis(rectangle.node, 1, value);
+  }
+  private pointAxis(node: core.SDNode, axis: 0 | 1, value: number): this {
+    const point = this.plane.getPointPosition(node);
+    point[axis] = value;
+    this.change(() => this.plane.setPointPosition(node, point));
+    return this;
+  }
+  drawLine(
+    position: [number, number],
+    direction: [number, number],
+  ): CoordinatePath {
     let node: core.Path | undefined;
     this.change(() => {
-      node = this.plane.plot(key, fn);
+      node = this.plane.addLine(position, direction, false, "draw");
+      node.atStart((node) => node.setStroke(core.color().black));
     });
-    return node!;
+    const path = new CoordinatePath(node!, this);
+    this.attachCleanup(path, () => this.plane.releaseLine(node!));
+    return path;
   }
+  drawRay(
+    position: [number, number],
+    direction: [number, number],
+  ): CoordinatePath {
+    let node: core.Path | undefined;
+    this.change(() => {
+      node = this.plane.addLine(position, direction, true, "draw");
+      node.atStart((node) => node.setStroke(core.color().black));
+    });
+    const path = new CoordinatePath(node!, this);
+    this.attachCleanup(path, () => this.plane.releaseLine(node!));
+    return path;
+  }
+  linePosition(line: CoordinatePath, position: [number, number]): this {
+    this.change(() => this.plane.setLine(line.node, { position }));
+    return this;
+  }
+  lineDirection(line: CoordinatePath, direction: [number, number]): this {
+    this.change(() => this.plane.setLine(line.node, { direction }));
+    return this;
+  }
+  rayPosition(ray: CoordinatePath, position: [number, number]): this {
+    return this.linePosition(ray, position);
+  }
+  rayDirection(ray: CoordinatePath, direction: [number, number]): this {
+    return this.lineDirection(ray, direction);
+  }
+  override remove(): this {
+    for (const dispose of this.disposers.splice(0)) dispose();
+    this.change(() => this.plane.remove());
+    return this;
+  }
+}
+export function withDefaults(defaults: AuthoringDefaults): {
+  Coord: new (target?: core.Group) => Coord;
+} {
+  const configured: AuthoringDefaults = {
+    coordinate: {
+      ...defaults.coordinate,
+      viewBox: [...defaults.coordinate.viewBox],
+    },
+  };
+  return {
+    Coord: class extends Coord {
+      constructor(target: core.Group = core.svg()) {
+        super(target, configured);
+      }
+    },
+  };
 }
 
 class FocusAdapter extends Authoring {

@@ -6,6 +6,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { LegacySnapshot } from "../src/legacy-catalog.js";
 
+import {
+  authoringScript,
+  readAuthoringDefaults,
+} from "../src/authoring-defaults.js";
 import { extractOriginalSnapshot } from "../src/legacy-build.js";
 import {
   getSnapshot,
@@ -63,6 +67,27 @@ function fixture(scripts: Record<string, string>) {
 }
 
 describe("historical migration inventory", () => {
+  it("declares source defaults and reviewed mixed-generation exceptions without choosing another engine", () => {
+    const archive = path.resolve(
+      import.meta.dirname,
+      "../../../__deprecated__/pmake",
+    );
+    const first = readAuthoringDefaults(archive, "v1", "unit/coord.js");
+    const second = readAuthoringDefaults(archive, "v2", "unit/Coord.js");
+    const mixed = readAuthoringDefaults(
+      archive,
+      "v2",
+      "work/FFT/FFT概述/多项式与函数.js",
+    );
+    expect(first.defaults.coordinate.viewBox).toEqual([0, 0, 5, 5]);
+    expect(second.defaults.coordinate.viewBox).toEqual([0, 0, 10, 10]);
+    expect(mixed.profile).toBe(first.profile);
+    expect(authoringScript(first)).toContain("sd.pmake.withDefaults");
+    expect(authoringScript(first)).not.toContain("sd.js");
+    expect(() => readAuthoringDefaults(archive, "unknown", "entry.js")).toThrow(
+      "Invalid authoring defaults",
+    );
+  });
   it("ignores comments and strings and follows imported namespace and function aliases", () => {
     const analysis = analyzeScript(
       `import * as scene from '@/sd'; import { pause as next } from '@/sd';
@@ -173,6 +198,21 @@ describe("historical migration inventory", () => {
     writeMigrationReport(output, report);
     expect(entry.verification?.initialization).toBe("passed");
     entry.inputs.push({ source: "work/helper.js", blob: "changed" });
+    writeMigrationReport(output, report);
+    expect(entry.verification).toBeUndefined();
+    entry.authoring = readAuthoringDefaults(
+      path.resolve(import.meta.dirname, "../../../__deprecated__/pmake"),
+      "v2",
+      entry.source,
+    );
+    entry.verification = {
+      ...evidence,
+      engineSha256: "current",
+      inputSha256: migrationInputHash(entry),
+    };
+    writeMigrationReport(output, report);
+    expect(entry.verification?.initialization).toBe("passed");
+    entry.authoring.defaults.coordinate.width += 1;
     writeMigrationReport(output, report);
     expect(entry.verification).toBeUndefined();
   });

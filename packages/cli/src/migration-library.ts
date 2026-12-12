@@ -5,6 +5,10 @@ import path from "node:path";
 import type { MigrationEntry } from "./migration-inventory.js";
 
 import {
+  authoringScript,
+  readAuthoringDefaults,
+} from "./authoring-defaults.js";
+import {
   compile,
   configuration,
   extractOriginalSnapshot,
@@ -31,6 +35,16 @@ export interface MigrationReport {
 
 export function migrationInputHash(entry: MigrationEntry): string {
   return createHash("sha256")
+    .update(
+      JSON.stringify({
+        inputs: entry.inputs,
+        authoring: entry.authoring ?? null,
+      }),
+    )
+    .digest("hex");
+}
+export function migrationSourceHash(entry: MigrationEntry): string {
+  return createHash("sha256")
     .update(JSON.stringify(entry.inputs))
     .digest("hex");
 }
@@ -52,9 +66,24 @@ export function migrationSummary(report: MigrationReport) {
     uniqueBuiltInputs: new Set(
       entries
         .filter((entry) => entry.build.status === "built")
-        .map(migrationInputHash),
+        .map(migrationSourceHash),
     ).size,
     uniqueSuccessfulInputs: new Set(
+      entries
+        .filter(
+          (entry) =>
+            entry.verification?.timeline === "completed" &&
+            Array.isArray(entry.verification.errors) &&
+            !entry.verification.errors.length,
+        )
+        .map(migrationSourceHash),
+    ).size,
+    uniqueBuiltConfigurations: new Set(
+      entries
+        .filter((entry) => entry.build.status === "built")
+        .map(migrationInputHash),
+    ).size,
+    uniqueSuccessfulConfigurations: new Set(
       entries
         .filter(
           (entry) =>
@@ -151,7 +180,7 @@ try {
   document.querySelector('#title').textContent = entry.snapshot + ' / ' + entry.source;
   const evidence = entry.verification;
   document.querySelector('#status').textContent = '初始化：' + (evidence?.initialization ?? 'not-run') + ' · 主流程：' + (evidence?.timeline ?? 'not-run') + ' · 交互抽查：' + (evidence?.interactions ?? 'not-run') + ' · 视觉验收：' + (evidence?.visualReview ?? 'not-reviewed');
-  document.querySelector('#diagnostics').textContent = JSON.stringify({blockers:entry.blockers,verification:evidence}, null, 2);
+  document.querySelector('#diagnostics').textContent = JSON.stringify({authoring:entry.authoring,blockers:entry.blockers,verification:evidence}, null, 2);
   const host = document.createElement('sd-animation');
   const source = entry.build.output.split('/').map(encodeURIComponent).join('/');
   host.setAttribute('src', source);
@@ -165,7 +194,7 @@ try {
   const cell = (text: string) => `<td>${escapeHtml(text)}</td>`;
   const rows = report.entries.map(
     (entry) =>
-      `<tr><td>${escapeHtml(entry.snapshot)}</td><td>${entry.build.output ? `<a href="view.html?entry=${encodeURIComponent(entry.build.output)}" target="_blank" rel="noopener">${escapeHtml(entry.source)}</a>` : escapeHtml(entry.source)}</td>${cell(entry.kind)}${cell(entry.build.status)}${cell(entry.verification?.initialization ?? "not-run")}${cell(entry.verification?.timeline ?? "not-run")}${cell(String(entry.verification?.interactions ?? "not-run"))}${cell(entry.verification?.rewindReplay ?? "not-run")}${cell(entry.verification?.midpointChecks ?? "not-run")}${cell(entry.verification?.visualReview ?? "not-reviewed")}<td><details><summary>${entry.blockers.length ? entry.blockers.length + " 个阻塞" : "API 与来源"}</summary><p>${escapeHtml(entry.blockers.join("; "))}</p><p>${escapeHtml(entry.build.error ?? "")}</p><p>API: ${escapeHtml(entry.roots.join(", "))}</p><p>Methods (untyped): ${escapeHtml(entry.methods.join(", "))}</p><p>Git blob: ${entry.blob} · 导入闭包 ${entry.inputs.length} 文件</p><pre>${escapeHtml(JSON.stringify(entry.verification ?? {}, null, 2))}</pre></details></td></tr>`,
+      `<tr><td>${escapeHtml(entry.snapshot)}</td><td>${entry.build.output ? `<a href="view.html?entry=${encodeURIComponent(entry.build.output)}" target="_blank" rel="noopener">${escapeHtml(entry.source)}</a>` : escapeHtml(entry.source)}</td>${cell(entry.kind)}${cell(entry.build.status)}${cell(entry.verification?.initialization ?? "not-run")}${cell(entry.verification?.timeline ?? "not-run")}${cell(String(entry.verification?.interactions ?? "not-run"))}${cell(entry.verification?.rewindReplay ?? "not-run")}${cell(entry.verification?.midpointChecks ?? "not-run")}${cell(entry.verification?.visualReview ?? "not-reviewed")}<td><details><summary>${entry.blockers.length ? entry.blockers.length + " 个阻塞" : "API 与来源"}</summary><p>${escapeHtml(entry.blockers.join("; "))}</p><p>${escapeHtml(entry.build.error ?? "")}</p><p>API: ${escapeHtml(entry.roots.join(", "))}</p><p>Methods (untyped): ${escapeHtml(entry.methods.join(", "))}</p><p>Authoring profile: ${escapeHtml(entry.authoring?.profile ?? "unspecified")}</p><p>Git blob: ${entry.blob} · 导入闭包 ${entry.inputs.length} 文件</p><pre>${escapeHtml(JSON.stringify(entry.verification ?? {}, null, 2))}</pre></details></td></tr>`,
   );
   fs.writeFileSync(
     path.join(output, "index.html"),
@@ -233,6 +262,11 @@ export async function migrateLibrary(
       supportedRoots,
     );
     for (const entry of entries) {
+      entry.authoring = readAuthoringDefaults(
+        archiveRoot,
+        snapshot.id,
+        entry.source,
+      );
       const old = previous?.entries.find(
         (candidate) =>
           candidate.snapshot === entry.snapshot &&
@@ -242,6 +276,7 @@ export async function migrateLibrary(
         previous?.schema === report.schema &&
         old &&
         old.kind === entry.kind &&
+        JSON.stringify(old.authoring) === JSON.stringify(entry.authoring) &&
         JSON.stringify(old.inputs) === JSON.stringify(entry.inputs) &&
         JSON.stringify(old.blockers) === JSON.stringify(entry.blockers)
       ) {
@@ -291,8 +326,8 @@ export async function migrateLibrary(
           entry: sourcePath(sources, entry.source),
           resolve: { ...config.resolve, alias: {} },
           externals: {
-            "@/sd": ["sd", "pmake"],
-            "@whosejam/sd": ["sd", "pmake"],
+            "@/sd": "sdHistoricalAuthoring",
+            "@whosejam/sd": "sdHistoricalAuthoring",
           },
           output: {
             path: path.dirname(html),
@@ -305,7 +340,7 @@ export async function migrateLibrary(
           .join("/");
         fs.writeFileSync(
           html,
-          `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(entry.source)}</title><script src="${base}/vendor/dagre.js"></script><script src="${base}/vendor/MathJax3/Tex-SVG.js"></script></head><body style="margin:0;overflow:hidden"><script src="${base}/sd.js" data-base="${base}"></script><script src="${encodeURIComponent(path.basename(html, ".html") + ".js")}"></script></body></html>`,
+          `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(entry.source)}</title><script src="${base}/vendor/dagre.js"></script><script src="${base}/vendor/MathJax3/Tex-SVG.js"></script></head><body style="margin:0;overflow:hidden"><script src="${base}/sd.js" data-base="${base}"></script>${authoringScript(entry.authoring!)}<script src="${encodeURIComponent(path.basename(html, ".html") + ".js")}"></script></body></html>`,
         );
         entry.build = { status: "built", output: relative };
       } catch (error) {

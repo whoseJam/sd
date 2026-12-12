@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+import type { AuthoringConfiguration } from "./authoring-defaults.js";
 import type { LegacySnapshot } from "./legacy-catalog.js";
 
 import { sourcePath } from "./legacy-catalog.js";
@@ -214,6 +215,7 @@ export function exportedNames(text: string): string[] {
 
 export interface MigrationEntry {
   snapshot: string;
+  authoring?: AuthoringConfiguration;
   commit: string;
   source: string;
   blob: string;
