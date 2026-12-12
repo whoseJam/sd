@@ -565,7 +565,12 @@ export abstract class SDNode {
       this.getRootRenderNode(),
       "transformOrigin",
       v,
-      this.attributes.transformOrigin,
+      v.every((coordinate) => typeof coordinate === "number")
+        ? this.getTransformOriginPoint()
+        : this.attributes.transformOrigin,
+      v.every((coordinate) => typeof coordinate === "number")
+        ? Interp.vectorInterp
+        : undefined,
     );
   }
 

@@ -23,6 +23,7 @@ import {
   inspectMigrationSnapshot,
 } from "../src/migration-inventory.js";
 import {
+  migrationAnimationOutput,
   migrationInputHash,
   migrationSummary,
   writeMigrationReport,
@@ -234,4 +235,21 @@ describe("historical migration inventory", () => {
       ),
     ).toContain("sd.WithBrace(new sd.Array(svg))");
   });
+});
+
+it("keeps JavaScript and TypeScript entries with the same basename in separate playback outputs", () => {
+  const sources = ["unit/Math.js", "unit/Math.ts", "unit/Math.js.ts"];
+  const output = temporary();
+  for (const source of sources) {
+    const file = path.join(output, migrationAnimationOutput(source));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, source);
+  }
+  for (const source of sources)
+    expect(
+      fs.readFileSync(
+        path.join(output, migrationAnimationOutput(source)),
+        "utf8",
+      ),
+    ).toBe(source);
 });

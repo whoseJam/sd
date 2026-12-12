@@ -35,6 +35,8 @@ type HistoricalValue =
   | Authoring
   | null
   | undefined;
+const arrayFacades = new WeakMap<ArrayView, Array>();
+const cellFacades = new WeakMap<ArrayCell, Cell>();
 const contentViews = new WeakMap<core.SDNode, Authoring>();
 const clickDisposers = new WeakMap<core.SDNode, () => void>();
 const dragControllers = new WeakMap<core.SDNode, PresentationDrag>();
@@ -226,6 +228,15 @@ abstract class Authoring {
       throw new TypeError("center requires both coordinates");
     return this.cx(x).cy(y);
   }
+  kx(fraction: number): number {
+    return this.x() + fraction * this.width();
+  }
+  ky(fraction: number): number {
+    return this.y() + fraction * this.height();
+  }
+  setOpacity(value: number): this {
+    return this.opacity(value);
+  }
   scale(value: number): this {
     this.change(() => this.node.setScale(value));
     return this;
@@ -329,6 +340,82 @@ abstract class Shape extends Authoring {
     this.change(() => this.node.setRotate(value));
     return this;
   }
+  getX(): number {
+    return this.body.getLocalX();
+  }
+  getY(): number {
+    return this.body.getLocalY();
+  }
+  getWidth(): number {
+    return this.body.getLocalWidth();
+  }
+  getHeight(): number {
+    return this.body.getLocalHeight();
+  }
+  getCx(): number {
+    return this.body.getLocalCenterX();
+  }
+  getCy(): number {
+    return this.body.getLocalCenterY();
+  }
+  setCx(value: number): this {
+    this.change(() => this.body.setCx(value));
+    return this;
+  }
+  setCy(value: number): this {
+    this.change(() => this.body.setCy(value));
+    return this;
+  }
+  transformOrigin(): [number, number];
+  transformOrigin(origin: ReturnType<core.SDNode["getTransformOrigin"]>): this;
+  transformOrigin(
+    x: ReturnType<core.SDNode["getTransformOrigin"]>[0],
+    y: ReturnType<core.SDNode["getTransformOrigin"]>[1],
+  ): this;
+  transformOrigin(
+    x?:
+      | ReturnType<core.SDNode["getTransformOrigin"]>[0]
+      | ReturnType<core.SDNode["getTransformOrigin"]>,
+    y?: ReturnType<core.SDNode["getTransformOrigin"]>[1],
+  ): this | [number, number] {
+    if (x === undefined) {
+      const point = this.node.localToWorld(this.node.getTransformOriginPoint());
+      return [point[0], -point[1]];
+    }
+    if (globalThis.Array.isArray(x)) return this.transformOrigin(x[0], x[1]);
+    if (y === undefined)
+      throw new TypeError("Both transform origin coordinates are required");
+    const box = this.body.getParentAABB();
+    const [offsetX, offsetY] = this.node.getAttributes().translate;
+    const numeric = this.node
+      .getParent()
+      ?.worldToLocal([
+        typeof x === "number" ? x : 0,
+        typeof y === "number" ? -y : 0,
+      ]) ?? [typeof x === "number" ? x : 0, typeof y === "number" ? -y : 0];
+    const resolve = (value: string | number, axis: "x" | "y") => {
+      if (typeof value === "number")
+        return axis === "x" ? numeric[0] - offsetX : numeric[1] - offsetY;
+      const fraction =
+        value === "center"
+          ? 0.5
+          : value === "left" || value === "bottom"
+            ? 0
+            : value === "right" || value === "top"
+              ? 1
+              : value.endsWith("%")
+                ? Number.parseFloat(value) / 100
+                : NaN;
+      if (!Number.isFinite(fraction))
+        throw new RangeError("Invalid transform origin");
+      return axis === "x"
+        ? box.x + fraction * box.width
+        : box.y + (value.endsWith("%") ? 1 - fraction : fraction) * box.height;
+    };
+    const point: [number, number] = [resolve(x, "x"), resolve(y, "y")];
+    this.change(() => this.node.setTransformOrigin(point));
+    return this;
+  }
   private children = new Map<string | Authoring, Authoring>();
   childAs<Child extends Authoring>(
     child: Child,
@@ -426,6 +513,12 @@ abstract class Shape extends Authoring {
     if (value === undefined) return this.body.getStrokeOpacity();
     this.change(() => this.body.setStrokeOpacity(value));
     return this;
+  }
+  setFillOpacity(value: number): this {
+    return this.fillOpacity(value);
+  }
+  setStrokeOpacity(value: number): this {
+    return this.strokeOpacity(value);
   }
   strokeWidth(): number;
   strokeWidth(value: number): this;
@@ -610,7 +703,6 @@ export class Circle extends Shape {
 export class Array extends Authoring {
   readonly view: ArrayView;
   readonly node: core.Group;
-  private cellViews = new WeakMap<ArrayCell, Cell>();
   get id(): number {
     return this.node.nodeId;
   }
@@ -624,6 +716,7 @@ export class Array extends Authoring {
       gap: 0,
     });
     this.node = this.view.group;
+    arrayFacades.set(this.view, this);
   }
   override mathBounds(): Bounds {
     return this.view.getBounds();
@@ -818,12 +911,21 @@ export class Array extends Authoring {
   }
   element(index: number): Cell {
     const cell = this.view.getCell(index);
-    let facade = this.cellViews.get(cell);
+    let facade = cellFacades.get(cell);
     if (!facade) {
       facade = new Cell(this, cell);
-      this.cellViews.set(cell, facade);
+      cellFacades.set(cell, facade);
     }
     return facade;
+  }
+  dropElement(index: number): Cell {
+    const cell = this.element(index);
+    this.change(() => this.view.takeCell(index));
+    return cell;
+  }
+  pushFromExistElement(element: Cell): this {
+    this.change(() => this.view.insertCell(this.end() + 1, element.cell));
+    return this;
   }
   indexOf(element: Cell): number {
     return this.view.indexOf(element.cell) ?? -1;
@@ -844,11 +946,18 @@ export class Array extends Authoring {
 class Cell extends Authoring {
   readonly node: core.Rect;
   constructor(
-    private owner: Array,
+    private originalOwner: Array,
     readonly cell: ArrayCell,
   ) {
     super();
     this.node = cell.box;
+  }
+  private get owner(): Array {
+    const view = ArrayView.ownerOf(this.cell);
+    if (!view) return this.originalOwner;
+    const owner = arrayFacades.get(view);
+    if (!owner) throw new Error("Cell owner has no authoring facade");
+    return owner;
   }
   protected override interactionNode(): SDNode {
     return this.cell.group;
@@ -856,10 +965,11 @@ class Cell extends Authoring {
   value(): Authoring | undefined;
   value(value: HistoricalValue): this;
   value(value?: HistoricalValue): Authoring | undefined | this {
+    if (!arguments.length)
+      return this.cell.content ? contentView(this.cell.content) : undefined;
     const index = this.owner.view.indexOf(this.cell);
     if (index === undefined)
       throw new Error("Array cell is no longer owned by this array");
-    if (!arguments.length) return this.owner.value(index);
     this.change(() => this.owner.assignValue(this.cell, value));
     return this;
   }
@@ -881,10 +991,11 @@ class Cell extends Authoring {
       this.change(() => this.owner.setText(this.cell, value));
       return this;
     }
-    const index = this.owner.view.indexOf(this.cell);
-    if (index === undefined)
-      throw new Error("Array cell is no longer owned by this array");
-    return this.owner.text(index);
+    const content = this.cell.content;
+    if (!content) return "";
+    if (!(content instanceof core.Text) && !(content instanceof core.Math))
+      throw new TypeError("Array content does not support text");
+    return content.getText();
   }
   intValue(): number {
     return integerValue(this.text());
@@ -1077,10 +1188,77 @@ type MathOptions = Omit<
 > & { targetNode?: core.Group | Array | Cell | Shape };
 type TextOptions = Omit<
   NonNullable<ConstructorParameters<typeof core.Text>[0]>,
-  "targetNode"
-> & { targetNode?: core.Group | Array | Cell | Shape };
+  "targetNode" | "scale"
+> & {
+  targetNode?: core.Group | Array | Cell | Shape;
+  scale?: number | [number, number];
+};
 
-export class Math extends Authoring {
+abstract class TextAuthoring extends Authoring {
+  abstract readonly node: core.Text | core.Math;
+  getX(): number {
+    return this.node.getLocalX();
+  }
+  getY(): number {
+    return this.node.getLocalY();
+  }
+  getWidth(): number {
+    return this.node.getLocalWidth();
+  }
+  getHeight(): number {
+    return this.node.getLocalHeight();
+  }
+  getCx(): number {
+    return this.node.getLocalCenterX();
+  }
+  getCy(): number {
+    return this.node.getLocalCenterY();
+  }
+  setX(value: number): this {
+    this.change(() => this.node.setX(value));
+    return this;
+  }
+  setY(value: number): this {
+    this.change(() => this.node.setY(value));
+    return this;
+  }
+  setCx(value: number): this {
+    this.change(() => this.node.setCx(value));
+    return this;
+  }
+  setCy(value: number): this {
+    this.change(() => this.node.setCy(value));
+    return this;
+  }
+  setCenterX(value: number): this {
+    return this.setCx(value);
+  }
+  setCenterY(value: number): this {
+    return this.setCy(value);
+  }
+  setText(value: string | number): this {
+    this.change(() => this.node.setText(value));
+    return this;
+  }
+  setFill(value: core.SDAllColor): this {
+    this.change(() => this.node.setFill(value));
+    return this;
+  }
+  strokeOpacity(value: number): this {
+    this.change(() => this.node.setStrokeOpacity(value));
+    return this;
+  }
+  strokeWidth(value: number): this {
+    this.change(() => this.node.setStrokeWidth(value));
+    return this;
+  }
+  strokeDashArray(value: number | number[]): this {
+    this.change(() => this.node.setStrokeDashArray(value));
+    return this;
+  }
+}
+
+export class Math extends TextAuthoring {
   readonly node: core.Math;
   constructor(
     target: core.Group | Array | Cell | Shape | core.Math | MathOptions,
@@ -1154,7 +1332,7 @@ function integerValue(text: string): number {
   return value;
 }
 
-export class Text extends Authoring {
+export class Text extends TextAuthoring {
   readonly node: core.Text;
   constructor(
     target: core.Group | Array | Cell | Shape | core.Text | TextOptions,
@@ -1175,6 +1353,10 @@ export class Text extends Authoring {
             })
           : new core.Text({
               ...target,
+              scale:
+                typeof target.scale === "number"
+                  ? [target.scale, target.scale]
+                  : target.scale,
               targetNode: contentParent(target.targetNode ?? core.svg()),
             });
     contentViews.set(this.node, this);
@@ -1216,8 +1398,11 @@ export class Text extends Authoring {
     this.change(() => this.node.setFontSize(value));
     return this;
   }
-  color(value: SDColor): this {
-    this.change(() => this.node.setFill(value));
+  color(value: core.SDAllColor): this {
+    this.change(() => {
+      this.node.setFill(value);
+      this.node.setStroke(value);
+    });
     return this;
   }
 }
@@ -1425,9 +1610,17 @@ abstract class PathAuthoring extends Authoring {
 export class Line extends PathAuthoring {
   readonly node: core.Line;
   private head?: ArrowHead;
-  constructor(target: core.Group = core.svg()) {
+  constructor(
+    target:
+      | core.Group
+      | NonNullable<ConstructorParameters<typeof core.Line>[0]> = core.svg(),
+  ) {
     super();
-    this.node = new core.Line({ targetNode: target });
+    this.node = new core.Line(
+      target instanceof core.Group
+        ? { targetNode: target }
+        : { ...target, targetNode: target.targetNode ?? core.svg() },
+    );
   }
   source(point: readonly [number, number]): this;
   source(x: number, y: number): this;
@@ -1897,6 +2090,14 @@ class FocusAdapter extends Authoring {
   readonly node = this.focusView.group;
   constructor(private array?: Array) {
     super();
+  }
+  stroke(value: SDColor): this {
+    this.change(() => this.focusView.box.setStroke(value));
+    return this;
+  }
+  strokeWidth(value: number): this {
+    this.change(() => this.focusView.box.setStrokeWidth(value));
+    return this;
   }
   focus(target?: Authoring | number | null, last?: number): this {
     this.change(() => {

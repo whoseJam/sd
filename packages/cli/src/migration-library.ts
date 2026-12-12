@@ -14,7 +14,6 @@ import {
   extractOriginalSnapshot,
 } from "./legacy-build.js";
 import {
-  animationOutput,
   escapeHtml,
   playbackSnapshot,
   readLegacyCatalog,
@@ -31,6 +30,10 @@ export interface MigrationReport {
   engineSha256: string;
   supportedRoots: string[];
   entries: MigrationEntry[];
+}
+
+export function migrationAnimationOutput(source: string): string {
+  return "animations/" + source + ".html";
 }
 
 export function migrationInputHash(entry: MigrationEntry): string {
@@ -281,7 +284,8 @@ export async function migrateLibrary(
         JSON.stringify(old.blockers) === JSON.stringify(entry.blockers)
       ) {
         if (
-          old.build.output &&
+          old.build.output ===
+            snapshot.id + "/" + migrationAnimationOutput(entry.source) &&
           fs.existsSync(path.join(output, old.build.output)) &&
           fs.existsSync(
             path.join(output, old.build.output.replace(/\.html$/, ".js")),
@@ -296,7 +300,11 @@ export async function migrateLibrary(
           entry.verification = old.verification;
       } else {
         fs.rmSync(
-          path.join(output, snapshot.id, animationOutput(entry.source)),
+          path.join(
+            output,
+            snapshot.id,
+            migrationAnimationOutput(entry.source),
+          ),
           { force: true },
         );
       }
@@ -315,7 +323,8 @@ export async function migrateLibrary(
       `${snapshot.id}: ${entries.length} script candidates, ${pending.length} entries to compile`,
     );
     for (const [index, entry] of pending.entries()) {
-      const relative = snapshot.id + "/" + animationOutput(entry.source);
+      const relative =
+        snapshot.id + "/" + migrationAnimationOutput(entry.source);
       const html = path.join(output, relative);
       fs.rmSync(html, { force: true });
       try {

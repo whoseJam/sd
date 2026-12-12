@@ -1130,3 +1130,126 @@ it("keeps cell facade identity and user annotations across repeated lookups and 
   array.erase(1);
   expect(array.indexOf(first)).toBe(-1);
 });
+
+it("releases whole cells and sorts them in one batch without replacing frames, contents or facades", () => {
+  const array = new pmake.Array().push(3).push(1).push(2).x(100);
+  const original = [0, 1, 2].map((index) => array.element(index));
+  const contents = original.map((cell) => cell.cell.content);
+  stage();
+  array.freeze();
+  const released = [
+    array.dropElement(0),
+    array.dropElement(0),
+    array.dropElement(0),
+  ];
+  expect(released.map((cell) => cell.intValue())).toEqual([3, 1, 2]);
+  released.sort((left, right) => left.intValue() - right.intValue());
+  array.startAnimate({ duration: 100, easing: (time) => time });
+  for (const cell of released) array.pushFromExistElement(cell);
+  array.unfreeze().endAnimate();
+  expect([0, 1, 2].map((index) => array.element(index))).toEqual([
+    original[1],
+    original[2],
+    original[0],
+  ]);
+  expect(original.map((cell) => cell.cell.content)).toEqual(contents);
+  const list = Animate.currentActionList;
+  list.firstTick();
+  list.tick(1000);
+  list.tick(1050);
+  expect(attribute(original[0].cell.group, "opacity")).toBe(1);
+  const halfway = original[0].cell.group
+    .getRootRenderNode()
+    .element()
+    .getAttribute("transform");
+  list.forceToFinish();
+  const endpoint = original[0].cell.group
+    .getRootRenderNode()
+    .element()
+    .getAttribute("transform");
+  expect(halfway).not.toBe(endpoint);
+  list.rollback().forceToFinish();
+  list.replay().forceToFinish();
+  expect(
+    original[0].cell.group
+      .getRootRenderNode()
+      .element()
+      .getAttribute("transform"),
+  ).toBe(endpoint);
+  expect(() => array.pushFromExistElement(original[0])).toThrow(
+    "released whole cell",
+  );
+});
+
+it("preserves facade identity and routes cell writes to the new owner after whole-cell transfer", () => {
+  const first = new pmake.Array().push("a"),
+    second = new pmake.Array().x(200);
+  const cell = first.element(0);
+  first.view.transferTo(0, second.view);
+  expect(second.element(0)).toBe(cell);
+  cell.text("b");
+  expect(second.text(0)).toBe("b");
+  expect(first.length()).toBe(0);
+  expect(() => second.view.insertCell(0, cell.cell)).toThrow(
+    "released whole cell",
+  );
+});
+
+it("rejects scaled-parent cell release before mutating ownership", () => {
+  const array = new ArrayView({ values: [1] });
+  const cell = array.getCell(0);
+  array.group.setScale(2);
+  expect(() => array.takeCell(0)).toThrow("translation-only");
+  expect(array.length).toBe(1);
+  expect(ArrayView.ownerOf(cell)).toBe(array);
+});
+
+it("keeps historical pivot coordinates separate from modern mathematical text setters", () => {
+  const shape = new pmake.Rect().x(100).y(100).width(80).height(40);
+  shape.transformOrigin("center", "top");
+  expect(shape.transformOrigin()).toEqual([140, 100]);
+  shape.transformOrigin("50%", "50%");
+  expect(shape.transformOrigin()).toEqual([140, 120]);
+  const text = new pmake.Text({ text: "abc", x: 10, y: 30 });
+  text.setX(20).setY(40);
+  expect([text.getX(), text.getY(), text.getWidth(), text.getHeight()]).toEqual(
+    [20, 40, 30, 20],
+  );
+});
+
+it("normalizes scalar text scale and accepts modern line options without flipping their coordinates", () => {
+  const text = new pmake.Text({ text: "abc", scale: 0.5 });
+  expect(text.node.getScale()).toEqual([0.5, 0.5]);
+  const modern = new pmake.Line({ x1: 10, y1: 20, x2: 50, y2: 60 });
+  expect(modern.node.getSourcePoint()).toEqual([10, 20]);
+  expect(modern.node.getTargetPoint()).toEqual([50, 60]);
+  const legacy = new pmake.Line().source(10, 20).target(50, 60);
+  expect(legacy.node.getSourcePoint()).toEqual([10, -20]);
+  expect(legacy.node.getTargetPoint()).toEqual([50, -60]);
+});
+
+it("interpolates resolved composite pivots and restores them through reverse playback", () => {
+  const shape = new pmake.Rect().x(100).y(100).width(80).height(40).rotate(30);
+  shape.transformOrigin("center", "center");
+  stage();
+  const element = shape.node.getRootRenderNode().element();
+  const initial = element.getAttribute("transform");
+  shape
+    .startAnimate({ duration: 100, easing: (time) => time })
+    .transformOrigin("center", "top")
+    .endAnimate();
+  const list = Animate.currentActionList;
+  list.firstTick();
+  list.tick(1000);
+  expect(element.getAttribute("transform")).toBe(initial);
+  list.tick(1050);
+  const midpoint = element.getAttribute("transform");
+  list.forceToFinish();
+  const final = element.getAttribute("transform");
+  expect(midpoint).not.toBe(initial);
+  expect(midpoint).not.toBe(final);
+  list.rollback().forceToFinish();
+  expect(element.getAttribute("transform")).toBe(initial);
+  list.replay().forceToFinish();
+  expect(element.getAttribute("transform")).toBe(final);
+});

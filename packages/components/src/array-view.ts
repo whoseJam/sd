@@ -12,6 +12,8 @@ import { contentOwners as ownedContents } from "./content-ownership.js";
 
 export type CellValue = string | number | SDNode | null;
 let cellIdentity = 0;
+const cellOwners = new WeakMap<ArrayCell, ArrayView>();
+const detachedCells = new WeakMap<ArrayCell, Entry>();
 const releasedContents = new WeakMap<SDNode, CellValue>();
 export interface ArrayCell {
   readonly id: number;
@@ -154,6 +156,48 @@ export class ArrayView {
     const index = this.entries.indexOf(cell as Entry);
     return index < 0 ? undefined : this.startIndex + index;
   }
+  static ownerOf(cell: ArrayCell): ArrayView | undefined {
+    return cellOwners.get(cell);
+  }
+  takeCell(index: number): ArrayCell {
+    const entry = this.entry(index);
+    const source = this.translationOffset(entry.group.getParent());
+    const root = svg();
+    const target = this.translationOffset(root);
+    const [x, y] = entry.group.getAttributes().translate;
+    entry.group.atStart((node) => {
+      root.appendChild(node);
+      node.setTranslate(x + source[0] - target[0], y + source[1] - target[1]);
+    });
+    this.entries.splice(index - this.startIndex, 1);
+    entry.disposeContent?.();
+    entry.disposeContent = undefined;
+    cellOwners.delete(entry);
+    detachedCells.set(entry, entry);
+    this.relayout();
+    return entry;
+  }
+  insertCell(index: number, cell: ArrayCell): this {
+    const position = index - this.startIndex;
+    if (!Number.isInteger(position) || position < 0 || position > this.length)
+      throw new RangeError("Array transfer index out of range");
+    const entry = detachedCells.get(cell);
+    if (!entry || cellOwners.has(cell))
+      throw new Error("Only a released whole cell can be adopted");
+    const source = this.translationOffset(entry.group.getParent());
+    const target = this.translationOffset(this.group);
+    const [x, y] = entry.group.getAttributes().translate;
+    entry.group.atStart((node) => {
+      this.group.appendChild(node);
+      node.setTranslate(x + source[0] - target[0], y + source[1] - target[1]);
+    });
+    this.entries.splice(position, 0, entry);
+    cellOwners.set(entry, this);
+    detachedCells.delete(entry);
+    this.bindContent(entry);
+    this.relayout();
+    return this;
+  }
   transferTo(
     index: number,
     target: ArrayView,
@@ -167,6 +211,7 @@ export class ArrayView {
       throw new RangeError("Array transfer index out of range");
     this.entries.splice(index - this.startIndex, 1);
     target.entries.splice(position, 0, entry);
+    cellOwners.set(entry, target);
     target.group.appendChild(entry.group);
     entry.disposeContent?.();
     target.bindContent(entry);
@@ -295,6 +340,7 @@ export class ArrayView {
       },
     };
     this.entries.splice(position, 0, entry);
+    cellOwners.set(entry, this);
     group.atStart((node) =>
       node.setTranslate(this.x + position * (this.width + this.gap), 0),
     );
@@ -532,6 +578,7 @@ export class ArrayView {
     this.entries.splice(index - this.startIndex, 1);
     entry.disposeContent?.();
     if (entry.content) ownedContents.delete(entry.content);
+    cellOwners.delete(entry);
     entry.group.exit();
     this.relayout();
     return this;
@@ -539,7 +586,10 @@ export class ArrayView {
 
   remove(): void {
     this.layoutListeners.clear();
+    this.newEntries.clear();
+    this.layoutDepth = 0;
     for (const entry of this.entries) {
+      cellOwners.delete(entry);
       entry.disposeContent?.();
       if (entry.content) ownedContents.delete(entry.content);
     }
