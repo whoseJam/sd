@@ -31,6 +31,8 @@ interface Entry extends ArrayCell {
 export class ArrayView {
   readonly group: Group;
   private entries: Entry[] = [];
+  private layoutDepth = 0;
+  private newEntries = new Set<Entry>();
   private startIndex: number;
   private layoutListeners = new Set<() => void>();
   private width: number;
@@ -186,12 +188,33 @@ export class ArrayView {
     return this.entries[position];
   }
 
+  beginLayout(): this {
+    this.layoutDepth++;
+    return this;
+  }
+  endLayout(): this {
+    if (!this.layoutDepth) throw new Error("No array layout batch is open");
+    this.layoutDepth--;
+    if (!this.layoutDepth) {
+      this.relayout();
+      this.newEntries.clear();
+    }
+    return this;
+  }
   private relayout(initialized?: Entry): void {
+    if (this.layoutDepth) {
+      if (initialized) this.newEntries.add(initialized);
+      return;
+    }
     this.entries.forEach((entry, index) => {
       if (entry === initialized) return;
-      entry.group.setTranslate(this.x + index * (this.width + this.gap), 0);
-      entry.box.setWidth(this.width).setHeight(this.height).setY(this.y);
-      if (entry.content) this.centerContent(entry.content);
+      const place = () => {
+        entry.group.setTranslate(this.x + index * (this.width + this.gap), 0);
+        entry.box.setWidth(this.width).setHeight(this.height).setY(this.y);
+        if (entry.content) this.centerContent(entry.content);
+      };
+      if (this.newEntries.has(entry)) entry.group.atStart(place);
+      else place();
     });
     for (const listener of this.layoutListeners) listener();
   }

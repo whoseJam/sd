@@ -181,3 +181,13 @@ sd.animate({ duration: 300 }, () => {
 `plot(key, fn)` 保留新 API 的整体淡入默认值；第三个参数 `"draw"` 使用现有路径绘制动画。历史 draw / drawFunction / drawLine / drawRay 恢复按路径绘制。连续曲线保留连续子路径，否则 SVG dash 会在每段重新开始；非有限采样点断开分支，不把 Infinity 写进 SVG，整段都无有限采样时明确报错。`setCurveFunction`、`setCurveSamples` 和 `refreshCurve` 共用曲线状态；旧 `triggerRule` 对闭包数据重新采样，不是空操作。方向消隐复用核心路径实现。
 
 历史默认参数在 [authoring-defaults.json](../__deprecated__/pmake/authoring-defaults.json) 显式声明。v1 为 100×100、[0,5]、零点轴和箭头；v2 为 300×300、[0,10]、边缘轴和刻度标签。已核对的 v2 快照内 v1 视口脚本逐份列出例外；不靠运行时调用猜测版本。`pmake.withDefaults` 只绑定构造参数，不修改全局默认值或选择引擎。迁移页面在原脚本执行前创建独立创作入口，来源、默认参数和引擎共同决定播放证据是否有效。
+
+## 批量布局与公式匹配
+
+`ArrayView.beginLayout()` / `endLayout()` 可嵌套地延后布局，最外层结束时统一更新已有单元与布局订阅者。数据内容、索引和 `getBounds()` 仍立即反映编排态，因此批量插入后可以按最终宽度设置中心。新单元在结束时先设置最终位置，再执行已经声明的透明度动画。历史数组 `freeze()` / `unfreeze()` 使用这个共同能力；它只批量处理数组布局，不是通用响应式冻结或播放暂停。
+
+同一个历史数组的 `element(i)` 按稳定单元身份复用包装对象，因此课件写在单元上的分组信息不会在下一次查询时丢失；插入导致索引变化也不改变该身份。`indexOf(element)` 查询其当前索引，离开该数组后返回 -1。
+
+`Text.setSubtextFill/Stroke/StrokeWidth` 与 `Math.setSubtextFill` 的第三个参数接受从零开始的匹配序号，以及 `"first"`、`"last"`、`"all"`。全部匹配按字符/字形位置并集处理；找不到匹配仍明确报错。历史 `subtextColorFirst/Last/All` 使用相同选择器。公式映射中普通子串依次消耗未分配的字形，显式 `{ subtext, i }` 则选择固定出现位置，允许多个源汇合到同一个目标，也允许显式重复使用来源；映射后剩余部分不重复参与默认匹配。这里只补齐当前公式内的匹配，没有据此实现旧版 `transformMath` 的分组编号或跨对象映射。
+
+文字变形中的纯淡入/淡出字形保留各自的路径矩阵，避免把 MathJax 字体局部坐标直接当成画布坐标；匹配字形的路径变形和淡入/淡出仍使用原有时间线。

@@ -610,6 +610,7 @@ export class Circle extends Shape {
 export class Array extends Authoring {
   readonly view: ArrayView;
   readonly node: core.Group;
+  private cellViews = new WeakMap<ArrayCell, Cell>();
   get id(): number {
     return this.node.nodeId;
   }
@@ -629,6 +630,14 @@ export class Array extends Authoring {
   }
   protected override move(x: number, y: number): void {
     this.view.setPosition(x, -y - this.view.getBounds().height);
+  }
+  freeze(): this {
+    this.view.beginLayout();
+    return this;
+  }
+  unfreeze(): this {
+    this.change(() => this.view.endLayout());
+    return this;
   }
   start(): number;
   start(index: number): this;
@@ -808,7 +817,16 @@ export class Array extends Authoring {
     return this;
   }
   element(index: number): Cell {
-    return new Cell(this, this.view.getCell(index));
+    const cell = this.view.getCell(index);
+    let facade = this.cellViews.get(cell);
+    if (!facade) {
+      facade = new Cell(this, cell);
+      this.cellViews.set(cell, facade);
+    }
+    return facade;
+  }
+  indexOf(element: Cell): number {
+    return this.view.indexOf(element.cell) ?? -1;
   }
   childAs(child: Array, layout: (parent: Array, child: Array) => void): this {
     const update = () => layout(this, child);
@@ -1104,6 +1122,25 @@ export class Math extends Authoring {
     this.change(() => this.node.setSubtextFill(text, color, occurrence));
     return this;
   }
+  subtextColorAll(text: string | number, color: SDColor): this {
+    this.change(() => this.node.setSubtextFill(text, color, "all"));
+    return this;
+  }
+  subtextColorFirst(text: string | number, color: SDColor): this {
+    this.change(() => this.node.setSubtextFill(text, color, "first"));
+    return this;
+  }
+  subtextColorLast(text: string | number, color: SDColor): this {
+    this.change(() => this.node.setSubtextFill(text, color, "last"));
+    return this;
+  }
+  color(value: core.SDAllColor): this {
+    this.change(() => {
+      this.node.setFill(value);
+      this.node.setStroke(value);
+    });
+    return this;
+  }
   fontSize(value: number): this {
     this.change(() => this.node.setFontSize(value));
     return this;
@@ -1161,6 +1198,18 @@ export class Text extends Authoring {
   }
   subtextColor(text: string | number, color: SDColor, occurrence = 0): this {
     this.change(() => this.node.setSubtextFill(text, color, occurrence));
+    return this;
+  }
+  subtextColorAll(text: string | number, color: SDColor): this {
+    this.change(() => this.node.setSubtextFill(text, color, "all"));
+    return this;
+  }
+  subtextColorFirst(text: string | number, color: SDColor): this {
+    this.change(() => this.node.setSubtextFill(text, color, "first"));
+    return this;
+  }
+  subtextColorLast(text: string | number, color: SDColor): this {
+    this.change(() => this.node.setSubtextFill(text, color, "last"));
     return this;
   }
   fontSize(value: number): this {

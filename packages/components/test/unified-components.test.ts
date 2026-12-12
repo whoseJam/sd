@@ -1085,3 +1085,48 @@ describe("shared structural authoring", () => {
     expect(list.actionsMap.has(array.view.getCell(1).box)).toBe(true);
   });
 });
+
+it("batches array layout with nested freeze, live bounds, fixed new-cell entrance and replay", () => {
+  const array = new pmake.Array().push("a").push("b");
+  stage();
+  const changes = vi.fn();
+  array.view.onLayout(changes);
+  array.freeze().freeze().insert(0, "x").insert(0, "y").cx(200);
+  expect(array.length()).toBe(4);
+  expect(array.cx()).toBe(200);
+  expect(changes).not.toHaveBeenCalled();
+  array.unfreeze();
+  expect(changes).not.toHaveBeenCalled();
+  array
+    .startAnimate({ duration: 100, easing: (time) => time })
+    .unfreeze()
+    .endAnimate();
+  expect(changes).toHaveBeenCalledTimes(1);
+  const list = Animate.currentActionList;
+  list.firstTick();
+  list.tick(1000);
+  list.tick(1050);
+  const first = array.view.getCell(0).group.getRootRenderNode().element();
+  const endpoint = first.getAttribute("transform");
+  expect(endpoint).toContain("120");
+  list.forceToFinish();
+  expect(first.getAttribute("transform")).toBe(endpoint);
+  const final = array.view.group.getRootRenderNode().element().outerHTML;
+  list.rollback().forceToFinish();
+  list.replay().forceToFinish();
+  expect(array.view.group.getRootRenderNode().element().outerHTML).toBe(final);
+  expect(() => array.unfreeze()).toThrow("No array layout batch");
+});
+
+it("keeps cell facade identity and user annotations across repeated lookups and index changes", () => {
+  const array = new pmake.Array().push("a").push("b");
+  const first = array.element(0);
+  const annotated = first as typeof first & { partition?: number };
+  annotated.partition = 7;
+  array.insert(0, "x");
+  expect(array.element(1)).toBe(first);
+  expect((array.element(1) as typeof annotated).partition).toBe(7);
+  expect(array.indexOf(first)).toBe(1);
+  array.erase(1);
+  expect(array.indexOf(first)).toBe(-1);
+});

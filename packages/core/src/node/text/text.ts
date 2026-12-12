@@ -2,6 +2,7 @@ import type { SDFilter } from "@/node/filter/filter";
 import type { Group } from "@/node/other/group";
 import type { StrokeLineCap, StrokeLineJoin } from "@/node/svg-node";
 import type { BaseTextAttributes, TextMapping } from "@/node/text/base-text";
+import type { SubtextOccurrence } from "@/node/text/text-engine/mapping";
 import type { SDColor } from "@/utility/color";
 
 import { Interp } from "@/animate/interp";
@@ -281,11 +282,19 @@ export class Text extends BaseText {
     return this.offAttributeChanged("fontFamily", listener);
   }
 
-  setSubtextFill(subtext: string | number, color: SDColor, i: number = 0) {
+  setSubtextFill(
+    subtext: string | number,
+    color: SDColor,
+    i: SubtextOccurrence = 0,
+  ) {
     return this.applySubtextStyle(subtext, i, (style) => (style.fill = color));
   }
 
-  setSubtextStroke(subtext: string | number, color: SDColor, i: number = 0) {
+  setSubtextStroke(
+    subtext: string | number,
+    color: SDColor,
+    i: SubtextOccurrence = 0,
+  ) {
     return this.applySubtextStyle(
       subtext,
       i,
@@ -296,7 +305,7 @@ export class Text extends BaseText {
   setSubtextStrokeWidth(
     subtext: string | number,
     width: number,
-    i: number = 0,
+    i: SubtextOccurrence = 0,
   ) {
     return this.applySubtextStyle(
       subtext,
@@ -307,7 +316,7 @@ export class Text extends BaseText {
 
   private applySubtextStyle(
     subtext: string | number,
-    occurrence: number,
+    occurrence: SubtextOccurrence,
     mutate: (style: PathStyle) => void,
   ) {
     const textView = createTextView(this.attributes.text, {});

@@ -241,3 +241,30 @@ describe("transformPostProcess", () => {
     expect(fillOn(createdPaths[0])).toBe("#abcdef");
   });
 });
+
+it.each(["enter", "exit"])(
+  "preserves the %s glyph transform on a fade-only path",
+  (direction) => {
+    const glyph = {
+      d: "M 0 0 L 1000 1000",
+      transform: new DOMMatrix([0.02, 0, 0, -0.02, 100, 50]),
+    };
+    const entering = direction === "enter";
+    vi.mocked(getPaths)
+      .mockReturnValueOnce((entering ? [] : [glyph]) as never)
+      .mockReturnValueOnce((entering ? [glyph] : []) as never);
+    const styles = [styleEntry("#ff0000", "none")];
+    mockAttrs(entering ? [] : styles, entering ? styles : []);
+    invokeMorph(
+      0,
+      1,
+      [subtext(entering ? [] : [0])],
+      [subtext(entering ? [0] : [])],
+    );
+    expect(createdPaths).toHaveLength(1);
+    expect(createdPaths[0].attrs.get("transform")).toBe(glyph.transform);
+    expect(
+      pushedActions.find((action) => action.key === "opacity"),
+    ).toMatchObject({ from: entering ? 0 : 1, to: entering ? 1 : 0 });
+  },
+);
