@@ -1,0 +1,356 @@
+[
+  {
+    "snapshot": "v1",
+    "source": "work/BSGS/ppt.html",
+    "before": "./n次剩余/ppt.html",
+    "after": "./n次剩余概述/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/BSGS/ppt.html",
+    "before": "./n次剩余/ppt.html",
+    "after": "./n次剩余概述/ppt.html"
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/博弈论/ppt.html",
+    "before": "./取石子游戏/ppt.html",
+    "after": "./取石子总结/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./二分图最大匹配/ppt.html",
+    "after": "../二分图/二分图最大匹配/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./完美的牛栏/ppt.html",
+    "after": "../二分图/二分图最大匹配/完美的牛栏/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./连续攻击游戏/ppt.html",
+    "after": "../二分图/二分图最大匹配/连续攻击游戏/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./矩阵游戏/ppt.html",
+    "after": "../二分图/二分图最大匹配/矩阵游戏/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./最佳挤奶/ppt.html",
+    "after": "../二分图/二分图最大匹配/最佳挤奶/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./二分图最小点覆盖概述/ppt.html",
+    "after": "../二分图/二分图最小点覆盖/二分图最小点覆盖概述/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./小行星/ppt.html",
+    "after": "../二分图/二分图最小点覆盖/小行星/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./泥泞的牧场/ppt.html",
+    "after": "../二分图/二分图最小点覆盖/泥泞的牧场/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./二分图最大独立集概述/ppt.html",
+    "after": "../二分图/二分图最大独立集/二分图最大独立集概述/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./骑士共存问题/ppt.html",
+    "after": "../二分图/二分图最大独立集/骑士共存问题/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./最小路径覆盖概述/ppt.html",
+    "after": "../二分图/DAG最小路径覆盖/最小路径覆盖概述/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./最小路径覆盖/ppt.html",
+    "after": "../二分图/DAG最小路径覆盖/最小路径覆盖/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./出租车/ppt.html",
+    "after": "../二分图/DAG最小路径覆盖/出租车/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/二分图_/ppt.html",
+    "before": "./宝藏勘探/ppt.html",
+    "after": "../二分图/DAG最小路径覆盖/宝藏勘探/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./最小割引入/ppt.html",
+    "after": "./最小割/最小割概述/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./费用流引入/ppt.html",
+    "after": "./费用流/费用流概述/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./上下界网络流引入/ppt.html",
+    "after": "./上下界网络流/上下界网络流概述/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/搜索/DFS/迭代加深/ppt.html",
+    "before": "./递增链\"",
+    "after": "./递增链/ppt.html\""
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./最大流概述/ppt.html",
+    "after": "最大流/最大流概述/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./草地排水/ppt.html",
+    "after": "最大流/草地排水/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./蜥蜴/ppt.html",
+    "after": "最大流/蜥蜴/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./飞行员配对方案/ppt.html",
+    "after": "最大流/飞行员配对方案/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./星际战争/ppt.html",
+    "after": "最大流/星际战争/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./双核CPU/ppt.html",
+    "after": "最小割/双核CPU/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./文理分科/ppt.html",
+    "after": "最小割/文理分科/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./最大获利/ppt.html",
+    "after": "最小割/最大获利/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./解雇/ppt.html",
+    "after": "最小割/解雇/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./运输问题/ppt.html",
+    "after": "费用流/运输问题/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./数字梯形问题/ppt.html",
+    "after": "费用流/数字梯形问题/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./餐巾问题/ppt.html",
+    "after": "费用流/餐巾问题/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./无源汇上下界可行流/ppt.html",
+    "after": "上下界网络流/无源汇上下界可行流/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./有源汇上下界可行流/ppt.html",
+    "after": "上下界网络流/有源汇上下界可行流/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./有源汇上下界最大流/ppt.html",
+    "after": "上下界网络流/有源汇上下界最大流/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./有源汇上下界最小流/ppt.html",
+    "after": "上下界网络流/有源汇上下界最小流/ppt.html"
+  },
+  {
+    "snapshot": "v2",
+    "source": "work/网络流/ppt.html",
+    "before": "./预算/ppt.html",
+    "after": "上下界网络流/预算/ppt.html"
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/二分1.js",
+    "before": "sd.WithBrace(new sd.Array(svg))",
+    "after": "new sd.Array(svg)"
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/二分1.js",
+    "before": "arr.brace(",
+    "after": "sd.Brace(arr).brace("
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/二分1.js",
+    "before": ".label(",
+    "after": ".value("
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/递增数组中第一个比x大的数字.js",
+    "before": "sd.WithBrace(new sd.Array(svg))",
+    "after": "new sd.Array(svg)"
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/递增数组中第一个比x大的数字.js",
+    "before": "arr.brace(",
+    "after": "sd.Brace(arr).brace("
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/递增数组中第一个比x大的数字.js",
+    "before": ".label(",
+    "after": ".value("
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/递增数组中最后一个比x小的数字.js",
+    "before": "sd.WithBrace(new sd.Array(svg))",
+    "after": "new sd.Array(svg)"
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/递增数组中最后一个比x小的数字.js",
+    "before": "arr.brace(",
+    "after": "sd.Brace(arr).brace("
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/递增数组中最后一个比x小的数字.js",
+    "before": ".label(",
+    "after": ".value("
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/二分3.js",
+    "before": "sd.WithBrace(new sd.Array(svg))",
+    "after": "new sd.Array(svg)"
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/二分3.js",
+    "before": "arr.brace(",
+    "after": "sd.Brace(arr).brace("
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/二分3.js",
+    "before": ".label(",
+    "after": ".value("
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/二分2.js",
+    "before": "sd.WithBrace(new sd.Array(svg))",
+    "after": "new sd.Array(svg)"
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/二分2.js",
+    "before": "arr.brace(",
+    "after": "sd.Brace(arr).brace("
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/二分/animation/二分2.js",
+    "before": ".label(",
+    "after": ".value("
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/树状数组/HH的项链/ppt.html",
+    "before": "./animation/HH的项链.html",
+    "after": "./HH的项链.js"
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/树状数组/HH的项链/ppt.html",
+    "before": "./animation/HH的项链坐标轴.html",
+    "after": "./HH的项链坐标轴.js"
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/斜率优化dp/斜率优化dp概述/二分逼近凸包.js",
+    "before": "let lastTarget = undefined;",
+    "after": ""
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/斜率优化dp/斜率优化dp概述/二分逼近凸包.js",
+    "before": "const svg = sd.svg();",
+    "after": "let lastTarget = undefined;\nconst svg = sd.svg();"
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/斜率优化dp/玩具装箱/单调队列维护凸包.js",
+    "before": "let lastTarget = undefined;",
+    "after": ""
+  },
+  {
+    "snapshot": "v1",
+    "source": "work/斜率优化dp/玩具装箱/单调队列维护凸包.js",
+    "before": "const svg = sd.svg();",
+    "after": "let lastTarget = undefined;\nconst svg = sd.svg();"
+  }
+]

@@ -85,3 +85,34 @@ describe("matchSubtext", () => {
     expect(() => matchSubtext(view, "ab", 2)).toThrow(/Subtext Not Found/);
   });
 });
+
+it("matches first, last and overlapping all occurrences with the same selector", () => {
+  const view = createTextView("ababa", {});
+  expect(matchSubtext(view, "aba", "first").l).toBe(0);
+  expect(matchSubtext(view, "aba", "last").l).toBe(2);
+  const positions: number[] = [];
+  matchSubtext(view, "aba", "all").iterate((position) =>
+    positions.push(position),
+  );
+  expect(positions).toEqual([0, 1, 2, 3, 4]);
+  expect(() => matchSubtext(view, "z", "all")).toThrow("Subtext Not Found");
+  expect(() => matchSubtext(view, "a", -1)).toThrow("non-negative");
+});
+
+it("allows explicit occurrence mappings to merge while implicit matches consume distinct glyphs", () => {
+  const source = createTextView(["c", "c", "c"], {});
+  const target = createTextView(["c"], {});
+  const mappings = mapSubtextsBetweenViews(source, target, [
+    { source: ["c"], target: { subtext: ["c"], i: 0 } },
+    { source: ["c"], target: { subtext: ["c"], i: 0 } },
+    { source: ["c"], target: { subtext: ["c"], i: 0 } },
+  ]);
+  expect(
+    mappings.slice(0, 3).map(([source, target]) => [source.l, target.l]),
+  ).toEqual([
+    [0, 0],
+    [1, 0],
+    [2, 0],
+  ]);
+  expect(mappings.at(-1)?.map((part) => part.count())).toEqual([0, 0]);
+});

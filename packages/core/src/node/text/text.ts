@@ -2,6 +2,7 @@ import type { SDFilter } from "@/node/filter/filter";
 import type { Group } from "@/node/other/group";
 import type { StrokeLineCap, StrokeLineJoin } from "@/node/svg-node";
 import type { BaseTextAttributes, TextMapping } from "@/node/text/base-text";
+import type { SubtextOccurrence } from "@/node/text/text-engine/mapping";
 import type { SDColor } from "@/utility/color";
 
 import { Interp } from "@/animate/interp";
@@ -17,6 +18,7 @@ import {
   transformProcess,
   transformPostProcess,
 } from "@/node/text/text-engine/transform";
+import { RenderNode } from "@/renderer/render-node";
 import { Color as C } from "@/utility/color";
 
 import type { TransformOrigin } from "../node";
@@ -30,6 +32,28 @@ export type TextAttributes = BaseTextAttributes & {
 
 export class Text extends BaseText {
   declare attributes: TextAttributes;
+  private presentation: RenderNode;
+
+  override getRootRenderNode(): RenderNode {
+    return this.presentation ?? super.getRootRenderNode();
+  }
+
+  override renderAttribute(renderer: RenderNode, key: string, value: unknown) {
+    const presentationKeys = [
+      "translate",
+      "scale",
+      "rotate",
+      "transformOrigin",
+      "opacity",
+    ];
+    super.renderAttribute(
+      presentationKeys.includes(key) && this.presentation
+        ? this.presentation
+        : renderer,
+      key,
+      value,
+    );
+  }
 
   constructor(args?: {
     targetNode?: Group;
@@ -94,12 +118,18 @@ export class Text extends BaseText {
       html: parseToHTML(styles, text),
     };
 
+    this.presentation = RenderNode.createRenderNodeWithoutAction(
+      this,
+      undefined,
+      "g",
+    );
     this.renderer = this.createSVGNode("text", {
       fontWeight: args?.fontWeight,
       filter: Filter.toURLString(args?.filter),
       "text-anchor": "start",
       "dominant-baseline": "text-before-edge",
     });
+    this.presentation.__append(this.renderer);
     // Match opentype layout: don't collapse consecutive whitespace.
     (this.renderer.element() as SVGElement).style.whiteSpace = "pre";
     this.refreshY();
@@ -180,7 +210,7 @@ export class Text extends BaseText {
       { text: this.attributes.text, styles: this.attributes.subtextStyles },
       { text },
       transformProcess(mapping),
-      transformPostProcess(this, this.parent.getRootRenderNode()),
+      transformPostProcess(this, this.getRootRenderNode()),
       "transform",
     );
     const html = parseToHTML(styles, text);
@@ -244,7 +274,7 @@ export class Text extends BaseText {
       { text: this.attributes.text },
       { text: this.attributes.text },
       transformProcess([]),
-      transformPostProcess(this, this.parent.getRootRenderNode()),
+      transformPostProcess(this, this.getRootRenderNode()),
       "*",
     );
     const html = parseToHTML(styles, this.attributes.text);
@@ -281,11 +311,19 @@ export class Text extends BaseText {
     return this.offAttributeChanged("fontFamily", listener);
   }
 
-  setSubtextFill(subtext: string | number, color: SDColor, i: number = 0) {
+  setSubtextFill(
+    subtext: string | number,
+    color: SDColor,
+    i: SubtextOccurrence = 0,
+  ) {
     return this.applySubtextStyle(subtext, i, (style) => (style.fill = color));
   }
 
-  setSubtextStroke(subtext: string | number, color: SDColor, i: number = 0) {
+  setSubtextStroke(
+    subtext: string | number,
+    color: SDColor,
+    i: SubtextOccurrence = 0,
+  ) {
     return this.applySubtextStyle(
       subtext,
       i,
@@ -296,7 +334,7 @@ export class Text extends BaseText {
   setSubtextStrokeWidth(
     subtext: string | number,
     width: number,
-    i: number = 0,
+    i: SubtextOccurrence = 0,
   ) {
     return this.applySubtextStyle(
       subtext,
@@ -307,7 +345,7 @@ export class Text extends BaseText {
 
   private applySubtextStyle(
     subtext: string | number,
-    occurrence: number,
+    occurrence: SubtextOccurrence,
     mutate: (style: PathStyle) => void,
   ) {
     const textView = createTextView(this.attributes.text, {});
@@ -321,7 +359,7 @@ export class Text extends BaseText {
       { text: this.attributes.text },
       { text: this.attributes.text },
       transformProcess([]),
-      transformPostProcess(this, this.parent.getRootRenderNode()),
+      transformPostProcess(this, this.getRootRenderNode()),
       "*",
     );
     const html = parseToHTML(newStyles, this.attributes.text);

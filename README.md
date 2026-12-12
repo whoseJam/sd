@@ -4,6 +4,8 @@
 
 这份 README 说明怎么维护和运行这个仓库本身。写 deck 的风格约定、动画 API 速查和截图工作流在 `@whosejam/sd-agents` 插件里。
 
+PMake 融合的任务与验收条件见 [融合计划](docs/fusion-plan.md)。历史版本的原始归档、校验机制和 `pnpm legacy` 播放入口见 [PMake 历史播放](./__deprecated__/pmake/README.md)。
+
 ## 环境
 
 需要：

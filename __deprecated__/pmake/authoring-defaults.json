@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "snapshots": {
+    "v1": "viewport-v1",
+    "v2": "axis-v2",
+    "transition": "axis-v2",
+    "v3": "native-v3"
+  },
+  "profiles": {
+    "viewport-v1": {
+      "coordinate": {
+        "width": 100,
+        "height": 100,
+        "viewBox": [
+          0,
+          0,
+          5,
+          5
+        ],
+        "axisCrossing": "zero",
+        "ticks": false,
+        "labels": false,
+        "arrows": true
+      },
+      "group": {
+        "layoutBox": {
+          "x": 0,
+          "y": -40,
+          "width": 40,
+          "height": 40
+        }
+      }
+    },
+    "axis-v2": {
+      "coordinate": {
+        "width": 300,
+        "height": 300,
+        "viewBox": [
+          0,
+          0,
+          10,
+          10
+        ],
+        "axisCrossing": "edges",
+        "ticks": true,
+        "labels": true,
+        "arrows": false
+      },
+      "group": {
+        "layoutBox": {
+          "x": 0,
+          "y": -40,
+          "width": 40,
+          "height": 40
+        }
+      }
+    },
+    "native-v3": {
+      "coordinate": {
+        "width": 300,
+        "height": 300,
+        "viewBox": [
+          0,
+          0,
+          10,
+          10
+        ],
+        "axisCrossing": "edges",
+        "ticks": true,
+        "labels": true,
+        "arrows": false
+      },
+      "group": {
+        "layoutBox": null
+      }
+    }
+  },
+  "overrides": {
+    "v2/work/CDQ/Mokia/偏序问题.js": "viewport-v1",
+    "v2/work/CDQ/二维偏序问题概述/二维偏序问题1.js": "viewport-v1",
+    "v2/work/CDQ/二维偏序问题概述/样例解释.js": "viewport-v1",
+    "v2/work/CDQ/偏序问题概述/二维偏序.js": "viewport-v1",
+    "v2/work/FFT/FFT概述/复平面.js": "viewport-v1",
+    "v2/work/FFT/FFT概述/复数单位根.js": "viewport-v1",
+    "v2/work/FFT/FFT概述/多项式与函数.js": "viewport-v1",
+    "v2/work/FFT/FFT概述/点值表示多项式乘法.js": "viewport-v1",
+    "v2/work/FFT/FFT概述/系数表示与点值表示.js": "viewport-v1",
+    "v2/work/三分/三分概述/极值.js": "viewport-v1",
+    "v2/work/三分/传送带/三分嵌套.js": "viewport-v1",
+    "v2/work/生成函数/导数概述/切线.js": "viewport-v1",
+    "v2/work/生成函数/泰勒展开概述/泰勒展开.js": "viewport-v1"
+  }
+}

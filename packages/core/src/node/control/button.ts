@@ -75,4 +75,9 @@ export class Button extends BaseControl {
     this.renderer.element().removeEventListener("click", listener);
     return this;
   }
+
+  setDisabled(disabled: boolean): this {
+    this.renderer.elementAs<HTMLButtonElement>().disabled = disabled;
+    return this;
+  }
 }

@@ -5,6 +5,7 @@ import type {
 } from "@/node/text/base-text";
 import type {
   PathStyle,
+  PathView,
   SubtextView,
   TextView,
 } from "@/node/text/text-engine/text-view";
@@ -61,12 +62,12 @@ export function transformPostProcess(text: BaseText, targetLayer: RenderNode) {
         r,
       );
       const group = RenderNode.createRenderNodeWithTime(targetLayer, l, l, "g");
-      // Morph group is a sibling of <text>, not a child — so it doesn't inherit the Text's
-      // opacity for free. Mirror it onto the group, plus an action if it animates in [l, r].
+      // External morph layers must mirror opacity; owned layers inherit it.
+      const inheritsPresentation = targetLayer === text.getRootRenderNode();
       const opacityAtL = A.getAttribute(text, "opacity", l, text.getOpacity());
       const opacityAtR = A.getAttribute(text, "opacity", r, text.getOpacity());
-      group.setAttribute("opacity", opacityAtL);
-      if (opacityAtL !== opacityAtR) {
+      group.setAttribute("opacity", inheritsPresentation ? 1 : opacityAtL);
+      if (!inheritsPresentation && opacityAtL !== opacityAtR) {
         pushAction({
           entity: group,
           key: "opacity",
@@ -95,12 +96,13 @@ export function transformPostProcess(text: BaseText, targetLayer: RenderNode) {
       // SVG default (black) regardless of the Text's fill.
       const fadePath = (
         node: RenderNode,
-        d: string,
+        path: PathView,
         style: PathStyle,
         opacityFrom: number,
         opacityTo: number,
       ) => {
-        node.setAttribute("d", d);
+        node.setAttribute("d", path.d);
+        node.setAttribute("transform", path.transform);
         node.setAttribute("fill", style.fill);
         node.setAttribute("stroke", style.stroke);
         node.setAttribute("stroke-width", style.strokeWidth);
@@ -139,20 +141,20 @@ export function transformPostProcess(text: BaseText, targetLayer: RenderNode) {
             ? undefined
             : targetStyles[targetIndex].styleAt(text, r);
         if (sourceIndex === undefined) {
-          if (target) fadePath(makePath(), target.d, targetStyleResolved, 0, 1);
+          if (target) fadePath(makePath(), target, targetStyleResolved, 0, 1);
           continue;
         }
         if (targetIndex === undefined) {
-          if (source) fadePath(makePath(), source.d, sourceStyleResolved, 1, 0);
+          if (source) fadePath(makePath(), source, sourceStyleResolved, 1, 0);
           continue;
         }
         if (source === undefined && target === undefined) continue;
         if (source === undefined) {
-          fadePath(makePath(), target.d, targetStyleResolved, 0, 1);
+          fadePath(makePath(), target, targetStyleResolved, 0, 1);
           continue;
         }
         if (target === undefined) {
-          fadePath(makePath(), source.d, sourceStyleResolved, 1, 0);
+          fadePath(makePath(), source, sourceStyleResolved, 1, 0);
           continue;
         }
         // Both chars exist — one path node, morph d directly. Sub-path

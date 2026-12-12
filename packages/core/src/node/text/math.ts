@@ -5,6 +5,7 @@ import type {
   TextMappingArray,
   TextMappingLocation,
 } from "@/node/text/base-text";
+import type { SubtextOccurrence } from "@/node/text/text-engine/mapping";
 import type { SDAllColor, SDColor } from "@/utility/color";
 
 import { Interp } from "@/animate/interp";
@@ -281,7 +282,7 @@ export class Math extends BaseText {
   setSubtextFill(
     subtext: string | number,
     color: SDColor,
-    i: number = 0,
+    i: SubtextOccurrence = 0,
   ): this {
     const textView = createTextView(this.attributes.text, {});
     const text = parseToHTML(this, String(subtext))[1];

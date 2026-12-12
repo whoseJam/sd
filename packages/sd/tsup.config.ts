@@ -11,5 +11,9 @@ export default defineConfig({
   clean: true,
   shims: false,
   dts: true,
-  external: ["@whosejam/sd-core", "@whosejam/sd-layout"],
+  external: [
+    "@whosejam/sd-core",
+    "@whosejam/sd-layout",
+    "@whosejam/sd-components",
+  ],
 });

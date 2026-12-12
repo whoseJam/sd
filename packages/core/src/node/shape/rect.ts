@@ -23,9 +23,13 @@ export type RectAttributes = SDSVGNodeAttributes & {
 
 export class Rect extends BaseShape {
   declare attributes: RectAttributes;
+  private renderedY = 0;
 
   renderAttribute(renderer: RenderNode, key: string, value: any) {
-    if (key === "y") return renderer.setAttribute("y", -(value + this.height));
+    if (key === "y") {
+      this.renderedY = value;
+      return renderer.setAttribute("y", -(value + this.height));
+    }
     // SVG y is derived from y + height each tick (see "y" branch). The action
     // system writes attributes.height to its target synchronously when set
     // height is called, so by the time interp ticks fire, this.height already
@@ -33,7 +37,10 @@ export class Rect extends BaseShape {
     // in `set height` would compute the final SVG y from frame 0. Mirrors
     // base-text.ts:90-106 (which has no SVG height to update, hence the early
     // return there; here we still need super to push the value to the DOM).
-    if (key === "height") (this.attributes as RectAttributes).height = value;
+    if (key === "height") {
+      this.attributes.height = value;
+      renderer.setAttribute("y", -(this.renderedY + value));
+    }
     super.renderAttribute(renderer, key, value);
   }
 

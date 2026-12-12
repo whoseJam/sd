@@ -78,6 +78,7 @@ export class Animate {
     }
     this.currentActionList = new ActionList();
     S.updateFrameStatus();
+    Window.notifyPlaybackChange();
   }
   static rollbackFrame() {
     const nextFrame = Window.CURRENT_FRAME;
@@ -91,12 +92,14 @@ export class Animate {
     this.currentActionList = this.historyActionList[nextFrame].rollback();
     this.currentActionList.restart();
     S.updateFrameStatus();
+    Window.notifyPlaybackChange();
   }
   static replayFrame() {
     let frame = ++Window.CURRENT_FRAME;
     this.currentActionList = this.historyActionList[frame].replay();
     this.currentActionList.restart();
     S.updateFrameStatus();
+    Window.notifyPlaybackChange();
   }
   static getAttribute(
     entity: SDNode | RenderNode,

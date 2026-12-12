@@ -14,16 +14,20 @@ import {
   type TweenBounds,
   type TweenFn,
 } from "@/animate/parametric-action";
+import { animationOptions, deferAttribute } from "@/animate/scope";
+import { withAnimationTimings } from "@/animate/timing";
 import { Window } from "@/animate/window";
 import {
   aabbContainsPoint,
   aabbCorners,
   aabbFromCorners,
   inverseTransformPoint,
+  originPointIn,
   composeTransform,
   transformPoint,
 } from "@/math/aabb";
 import { EasingFunction as T } from "@/math/easing-function";
+import { batch } from "@/reactive/state";
 
 export type Percent = `${number}%`;
 export type NumberOrPercent = number | Percent;
@@ -70,6 +74,8 @@ export abstract class SDNode {
   protected subAnimates: Array<Context> = [];
   protected timingFunction: ((t: number) => number) | undefined = undefined;
   protected ready: boolean = false;
+  private hasLocalAnimation = false;
+  private exitCallback?: (node: this) => void;
   protected attributes: SDNodeAttributes = {
     opacity: 1,
     scale: [1, 1],
@@ -78,6 +84,13 @@ export abstract class SDNode {
     transformOrigin: ["50%", "50%"],
   };
   private listeners: { [key: string]: Array<AttributeListener> };
+  private static authoringListeners = new Set<() => void>();
+  static observeAuthoring(listener: () => void): () => void {
+    this.authoringListeners.add(listener);
+    return () => {
+      this.authoringListeners.delete(listener);
+    };
+  }
   static NODE_ID = 0;
   constructor() {
     this.nodeId = ++SDNode.NODE_ID;
@@ -96,6 +109,20 @@ export abstract class SDNode {
   /** Called by Group and Filter when adopting or releasing this node. */
   setParent(parent: Group | Filter | undefined): void {
     this.parent = parent;
+    if (SDNode.authoringListeners.size)
+      withAnimationTimings(
+        [
+          {
+            delay: this.delay(),
+            duration: this.duration(),
+            easing: T.toEasingFunction(this.getTimingFunction()),
+          },
+        ],
+        () =>
+          batch(() => {
+            for (const listener of SDNode.authoringListeners) listener();
+          }),
+      );
   }
 
   getAttributes(): SDNodeAttributes {
@@ -103,11 +130,13 @@ export abstract class SDNode {
   }
 
   getTimingFunction(): ((t: number) => number) | undefined {
-    return this.timingFunction;
+    return this.hasLocalAnimation || !animationOptions()
+      ? this.timingFunction
+      : T.toEasingFunction(animationOptions().easing);
   }
 
   startSubAnimate() {
-    const context = new Context(this);
+    const context = new Context(this, this.captureAnimationTiming());
     this.subAnimates.push(context);
     return this;
   }
@@ -128,9 +157,52 @@ export abstract class SDNode {
     duration?: number;
     easing?: SDEasingFunction;
   }) {
+    this.hasLocalAnimation = true;
     this.delayMs = args?.delay ?? 0;
     this.durationMs = args?.duration ?? 300;
     this.timingFunction = T.toEasingFunction(args?.easing);
+    return this;
+  }
+
+  private captureAnimationTiming(): () => void {
+    const saved = {
+      hasLocalAnimation: this.hasLocalAnimation,
+      delay: this.delayMs,
+      duration: this.durationMs,
+      timing: this.timingFunction,
+    };
+    return () => {
+      this.hasLocalAnimation = saved.hasLocalAnimation;
+      this.delayMs = saved.delay;
+      this.durationMs = saved.duration;
+      this.timingFunction = saved.timing;
+    };
+  }
+
+  /** Records synchronous setup at the start of this node's current interval. */
+  atStart(changes: (node: this) => void): this {
+    const restore = this.captureAnimationTiming();
+    this.startAnimate({ delay: this.delay(), duration: 0 });
+    try {
+      const result: unknown = withAnimationTimings(
+        [
+          {
+            delay: this.delay(),
+            duration: 0,
+            easing: this.getTimingFunction(),
+          },
+        ],
+        () => changes(this),
+      );
+      if (
+        result &&
+        typeof result === "object" &&
+        typeof Reflect.get(result, "then") === "function"
+      )
+        throw new TypeError("atStart() requires synchronous changes");
+    } finally {
+      restore();
+    }
     return this;
   }
 
@@ -140,6 +212,7 @@ export abstract class SDNode {
    * @returns The current component instance for method chaining.
    */
   endAnimate(): this {
+    this.hasLocalAnimation = false;
     this.delayMs = 0;
     this.durationMs = 0;
     this.timingFunction = undefined;
@@ -188,14 +261,20 @@ export abstract class SDNode {
    * @returns The delay duration in milliseconds.
    */
   delay() {
-    return this.delayMs;
+    return this.hasLocalAnimation
+      ? this.delayMs
+      : (animationOptions()?.delay ?? this.delayMs);
   }
 
   /**
    * Gets the duration of current animation sequence.
    */
   duration() {
-    return this.durationMs;
+    return this.hasLocalAnimation
+      ? this.durationMs
+      : animationOptions()
+        ? (animationOptions().duration ?? 300)
+        : this.durationMs;
   }
 
   /**
@@ -205,8 +284,19 @@ export abstract class SDNode {
   remove(): this {
     this.getRootRenderNode().remove();
     this.parent?.untrackChild(this);
-    this.parent = undefined;
+    this.setParent(undefined);
     return this;
+  }
+
+  onExit(callback: ((node: this) => void) | null | false | undefined): this {
+    this.exitCallback = callback || undefined;
+    return this;
+  }
+
+  exit(): this {
+    if (this.exitCallback) this.exitCallback(this);
+    else this.setOpacity(0);
+    return this.remove();
   }
 
   // No-op on the base class; Group overrides to splice from its nodes[]
@@ -327,6 +417,22 @@ export abstract class SDNode {
     return aabbFromCorners(corners);
   }
 
+  getParentAABB(): AABB {
+    const box = this.getLocalBox();
+    const transform = composeTransform(box, this.attributes);
+    return aabbFromCorners(
+      aabbCorners(box).map((point) => transformPoint(point, transform)),
+    );
+  }
+  getTransformOriginPoint(
+    origin = this.attributes.transformOrigin,
+  ): [number, number] {
+    return originPointIn(this.getLocalBox(), origin);
+  }
+  getRenderBounds(): AABB | undefined {
+    return this.getOpacity() === 0 ? undefined : this.getWorldAABB();
+  }
+
   worldToLocal(p: [number, number]): [number, number] {
     const chain: Array<SDNode> = [];
     let node: SDNode | undefined = this;
@@ -341,6 +447,16 @@ export abstract class SDNode {
       q = inverseTransformPoint(q, t);
     }
     return q;
+  }
+  localToWorld(point: [number, number]): [number, number] {
+    let result = point;
+    for (let node: SDNode | undefined = this; node; node = node.parent) {
+      result = transformPoint(
+        result,
+        composeTransform(node.getLocalBox(), node.attributes),
+      );
+    }
+    return result;
   }
 
   /**
@@ -470,7 +586,12 @@ export abstract class SDNode {
       this.getRootRenderNode(),
       "transformOrigin",
       v,
-      this.attributes.transformOrigin,
+      v.every((coordinate) => typeof coordinate === "number")
+        ? this.getTransformOriginPoint()
+        : this.attributes.transformOrigin,
+      v.every((coordinate) => typeof coordinate === "number")
+        ? Interp.vectorInterp
+        : undefined,
     );
   }
 
@@ -623,22 +744,35 @@ export abstract class SDNode {
     vo: AttrsOf<this>[K],
     interp?: InterpKind<AttrsOf<this>[K]>,
   ): this {
+    const delay = this.delay();
+    const duration = this.duration();
+    const timing = this.getTimingFunction();
     (this.attributes as AttrsOf<this>)[key] = vn;
     if (interp && Window.SHOULD_INTERP) {
-      Animate.push(
-        new Action(
-          this.delay(),
-          this.delay() + this.duration(),
-          vo,
-          vn,
-          interp(object, key),
-          this.timingFunction,
-          this,
-          key,
+      deferAttribute(this, key, vo, delay, duration, (source) =>
+        Animate.push(
+          new Action(
+            delay,
+            delay + duration,
+            source,
+            vn,
+            interp(object, key),
+            timing,
+            this,
+            key,
+          ),
         ),
       );
     } else if (object) this.renderAttribute(object, key, vn);
-    this.listeners[key]?.forEach((listener) => listener(vn, vo));
+    if (this.listeners[key]?.length || SDNode.authoringListeners.size)
+      withAnimationTimings(
+        [{ delay, duration, easing: T.toEasingFunction(timing) }],
+        () =>
+          batch(() => {
+            for (const listener of this.listeners[key] ?? []) listener(vn, vo);
+            for (const listener of SDNode.authoringListeners) listener();
+          }),
+      );
     return this;
   }
 }

@@ -102,7 +102,10 @@ function invokeMorph(
   targetSubs: ReturnType<typeof subtext>[],
   textOpacity = 1,
 ) {
-  const text = { getOpacity: () => textOpacity };
+  const text = {
+    getOpacity: () => textOpacity,
+    getRootRenderNode: () => undefined,
+  };
   const fn = transformPostProcess(text as never, {} as never);
   fn.call(
     { timingFunction: () => 0 } as never,
@@ -240,4 +243,59 @@ describe("transformPostProcess", () => {
     expect(createdPaths).toHaveLength(1);
     expect(fillOn(createdPaths[0])).toBe("#abcdef");
   });
+});
+
+it.each(["enter", "exit"])(
+  "preserves the %s glyph transform on a fade-only path",
+  (direction) => {
+    const glyph = {
+      d: "M 0 0 L 1000 1000",
+      transform: new DOMMatrix([0.02, 0, 0, -0.02, 100, 50]),
+    };
+    const entering = direction === "enter";
+    vi.mocked(getPaths)
+      .mockReturnValueOnce((entering ? [] : [glyph]) as never)
+      .mockReturnValueOnce((entering ? [glyph] : []) as never);
+    const styles = [styleEntry("#ff0000", "none")];
+    mockAttrs(entering ? [] : styles, entering ? styles : []);
+    invokeMorph(
+      0,
+      1,
+      [subtext(entering ? [] : [0])],
+      [subtext(entering ? [0] : [])],
+    );
+    expect(createdPaths).toHaveLength(1);
+    expect(createdPaths[0].attrs.get("transform")).toBe(glyph.transform);
+    expect(
+      pushedActions.find((action) => action.key === "opacity"),
+    ).toMatchObject({ from: entering ? 0 : 1, to: entering ? 1 : 0 });
+  },
+);
+
+it("inherits opacity from an owned presentation layer without multiplying it twice", () => {
+  vi.mocked(getPaths)
+    .mockReturnValueOnce([pathView("M0,0L10,0")] as never)
+    .mockReturnValueOnce([pathView("M0,0L10,5")] as never);
+  mockAttrs(
+    [styleEntry("#ff0000", "none")],
+    [styleEntry("#ff0000", "none")],
+    0.2,
+    0.8,
+  );
+  const layer = {};
+  const text = { getOpacity: () => 0.8, getRootRenderNode: () => layer };
+  transformPostProcess(text as never, layer as never).call(
+    { timingFunction: () => 0 } as never,
+    0,
+    1,
+    [subtext([0])] as never,
+    [subtext([0])] as never,
+  );
+  expect(createdGroups[0].attrs.get("opacity")).toBe(1);
+  expect(
+    pushedActions.some(
+      (action) =>
+        action.entity === createdGroups[0] && action.key === "opacity",
+    ),
+  ).toBe(false);
 });

@@ -2,6 +2,31 @@ import { SDNode } from "@/node/node";
 import { RenderNode } from "@/renderer/render-node";
 
 export abstract class SDHTMLNode extends SDNode {
+  private renderedY = 0;
+  renderAttribute(renderer: RenderNode, key: string, value: unknown) {
+    if (renderer === this.foreign) {
+      if (key === "translate") {
+        const [x, y] = value as [number, number];
+        renderer.setAttribute(key, [x, -y]);
+        return;
+      }
+      if (key === "y") {
+        this.renderedY = Number(value);
+        renderer.setAttribute(
+          key,
+          -(Number(value) + this.getLocalBox().height),
+        );
+        return;
+      }
+      if (key === "height") {
+        (this.attributes as Record<string, unknown>).height = value;
+        renderer.setAttribute(key, value);
+        renderer.setAttribute("y", -(this.renderedY + Number(value)));
+        return;
+      }
+    }
+    super.renderAttribute(renderer, key, value);
+  }
   /**
    * Creates an HTML node wrapped in a foreignObject element.
    * @param label - The HTML element tag name
@@ -18,8 +43,9 @@ export abstract class SDHTMLNode extends SDNode {
       undefined,
       "foreignObject",
     );
+    this.renderedY = attributes.y;
     foreign.setAttribute("x", attributes.x);
-    foreign.setAttribute("y", attributes.y);
+    foreign.setAttribute("y", -(attributes.y + attributes.height));
     foreign.setAttribute("width", attributes.width);
     foreign.setAttribute("height", attributes.height);
     foreign.setAttribute("display", "flex");

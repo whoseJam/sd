@@ -1,0 +1,33 @@
+{
+  "name": "@whosejam/sd-components",
+  "version": "0.0.1",
+  "description": "Structural animation views built on the SD timeline",
+  "license": "ISC",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@whosejam/sd-core": "workspace:*",
+    "@whosejam/sd-layout": "workspace:*"
+  },
+  "devDependencies": {
+    "happy-dom": "^20.9.0",
+    "tsup": "^8.5.1",
+    "vitest": "^4.1.7"
+  }
+}

@@ -12,6 +12,15 @@ function locateUnmatchedSubtext(
   deleted: Array<boolean>,
   pattern: TextMappingLocation,
 ): SubtextView {
+  if (
+    typeof pattern === "object" &&
+    !Array.isArray(pattern) &&
+    "i" in pattern
+  ) {
+    const match = matchSubtext(textView, pattern.subtext, pattern.i);
+    match.iterate((position) => (deleted[position] = true));
+    return match;
+  }
   // Treat `string` and `Array<string>` uniformly: both expose `.length`
   // and indexed access, with each unit being one glyph identifier.
   // Math glyph streams use hex codepoints ("3F" for "?"), so the caller
@@ -46,22 +55,44 @@ function locateUnmatchedSubtext(
   throw new Error(`Subtext Not Found: ${JSON.stringify(pattern)}`);
 }
 
+export type SubtextOccurrence = number | "first" | "last" | "all";
+
 export function matchSubtext(
   textView: TextView,
   pattern: string | Array<string>,
-  occurrence: number = 0,
+  occurrence: SubtextOccurrence = 0,
 ): SubtextView {
-  let remaining = occurrence;
-  for (let i = 0; i < textView.text.length; i++) {
+  if (
+    typeof occurrence === "number" &&
+    (!Number.isInteger(occurrence) || occurrence < 0)
+  )
+    throw new RangeError("Subtext occurrence must be a non-negative integer");
+  if (!pattern.length)
+    throw new RangeError("Subtext pattern must not be empty");
+  const matches: number[] = [];
+  for (let index = 0; index <= textView.text.length - pattern.length; index++) {
     let matched = true;
-    for (let j = 0; j < pattern.length && matched; j++)
-      if (pattern[j] !== textView.text[i + j]) matched = false;
-    if (matched) {
-      if (remaining === 0)
-        return SubtextView.range(textView, i, i + pattern.length - 1);
-      remaining--;
-    }
+    for (let offset = 0; offset < pattern.length && matched; offset++)
+      if (pattern[offset] !== textView.text[index + offset]) matched = false;
+    if (matched) matches.push(index);
   }
+  if (occurrence === "all" && matches.length) {
+    const positions = new Set<number>();
+    for (const start of matches)
+      for (let offset = 0; offset < pattern.length; offset++)
+        positions.add(start + offset);
+    return SubtextView.sparse(textView, positions);
+  }
+  const start =
+    matches[
+      occurrence === "last"
+        ? matches.length - 1
+        : typeof occurrence === "number"
+          ? occurrence
+          : 0
+    ];
+  if (start !== undefined)
+    return SubtextView.range(textView, start, start + pattern.length - 1);
   throw new Error(`Subtext Not Found: ${JSON.stringify(pattern)}`);
 }
 
